@@ -121,57 +121,68 @@ async function getStudentRows(ctx: Ctx, filters: Record<string, string> = {}) {
   return data ?? [];
 }
 async function enrichStudent(profile: any) {
-  const [batchRes, enrollRes, attendanceRes, typingRes, feeRes, badgeRes, rankRes] = await Promise.all([
-    profile.assigned_batch_id ? admin.from("batches").select("*").eq("id", profile.assigned_batch_id).maybeSingle() : Promise.resolve({ data: null }),
-    admin.from("student_enrollments").select("course_id,module_id,status").eq("student_id", profile.id).eq("status", "active"),
-    admin.from("attendance_records").select("status,late_minutes").eq("student_id", profile.id),
-    admin.from("typing_sessions").select("language,official_wpm,official_accuracy,status").eq("student_id", profile.id).eq("status", "completed"),
-    admin.from("fee_plans").select("total_fee,discount_amount,adjustment_amount,status").eq("student_id", profile.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    admin.from("student_badges").select("badge_kind,tier,level_number").eq("student_id", profile.id),
-    admin.from("ranking_snapshots").select("composite_score,typing_score,tests_score,diary_score,attendance_score,punctuality_score").eq("student_id", profile.id).order("computed_at", { ascending: false }).limit(1).maybeSingle(),
+  const [batchRes,enrollRes,attendanceRes,typingRes,feeRes,paymentsRes,badgeRes,rankRes,coursesRes,modulesRes,roundAttempts] = await Promise.all([
+    profile.assigned_batch_id ? admin.from("batches").select("*").eq("id",profile.assigned_batch_id).maybeSingle() : Promise.resolve({data:null}),
+    admin.from("student_enrollments").select("course_id,module_id,status").eq("student_id",profile.id).eq("status","active"),
+    admin.from("attendance_records").select("status,late_minutes").eq("student_id",profile.id),
+    admin.from("typing_sessions").select("language,official_wpm,official_accuracy,status").eq("student_id",profile.id).eq("status","completed"),
+    admin.from("fee_plans").select("total_fee,discount_amount,adjustment_amount,status").eq("student_id",profile.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
+    admin.from("fee_payments").select("amount_paid,status").eq("student_id",profile.id),
+    admin.from("student_badges").select("badge_kind,tier,level_number").eq("student_id",profile.id),
+    admin.from("ranking_snapshots").select("composite_score,typing_score,tests_score,diary_score,attendance_score,punctuality_score").eq("student_id",profile.id).order("computed_at",{ascending:false}).limit(1).maybeSingle(),
+    admin.from("courses").select("id,slug"),
+    admin.from("course_modules").select("id,slug"),
+    admin.from("typing_course_attempts").select("round_id,passed").eq("student_id",profile.id).eq("passed",true),
   ]);
-  const batch = batchRes.data;
-  const enrollments = enrollRes.data ?? [];
-  const attendance = attendanceRes.data ?? [];
-  const typing = typingRes.data ?? [];
-  const present = attendance.filter((a: any) => a.status === "present" || a.status === "late").length;
-  const eligible = attendance.filter((a: any) => ["present", "late", "absent"].includes(a.status)).length;
-  const en = typing.filter((t: any) => t.language === "en");
-  const ur = typing.filter((t: any) => t.language === "ur");
-  const avg = (arr: any[], field: string) => arr.length ? arr.reduce((n, x) => n + Number(x[field] ?? 0), 0) / arr.length : 0;
-  const ranking = rankRes.data;
+  const batch=batchRes.data;
+  const enrollments=enrollRes.data??[];
+  const attendance=attendanceRes.data??[];
+  const typing=typingRes.data??[];
+  const payments=(paymentsRes.data??[]).filter((p:any)=>p.status!=="voided");
+  const courseById=new Map((coursesRes.data??[]).map((x:any)=>[x.id,x.slug]));
+  const moduleById=new Map((modulesRes.data??[]).map((x:any)=>[x.id,x.slug]));
+  const enrolledCourses=[...new Set(enrollments.map((e:any)=>courseId(courseById.get(e.course_id)??"")).filter(Boolean))];
+  const msOfficeModules=[...new Set(enrollments.filter((e:any)=>e.module_id).map((e:any)=>{
+    const slug=moduleById.get(e.module_id);
+    return slug==="powerpoint"?"PowerPoint":slug==="excel"?"Excel":slug==="word"?"Word":null;
+  }).filter(Boolean))];
+  const present=attendance.filter((a:any)=>a.status==="present"||a.status==="late").length;
+  const eligible=attendance.filter((a:any)=>["present","late","absent"].includes(a.status)).length;
+  const en=typing.filter((t:any)=>t.language==="en");
+  const ur=typing.filter((t:any)=>t.language==="ur");
+  const avg=(arr:any[],field:string)=>arr.length?arr.reduce((n,x)=>n+Number(x[field]??0),0)/arr.length:0;
+  const ranking=rankRes.data;
+  const plan=feeRes.data;
+  const paid=payments.reduce((n:number,p:any)=>n+Number(p.amount_paid??0),0);
+  const total=plan?Math.max(0,Number(plan.total_fee??0)-Number(plan.discount_amount??0)-Number(plan.adjustment_amount??0)):0;
+  const duration=Number(profile.course_duration_months??0);
+  const roundIds=[...new Set((roundAttempts.data??[]).map((a:any)=>a.round_id))];
+  const {data:roundRows}=roundIds.length?await admin.from("typing_course_rounds").select("id,round_number").in("id",roundIds):{data:[]};
+  const completedRounds=(roundRows??[]).map((x:any)=>x.round_number).sort((a:number,b:number)=>a-b);
+  const badges=badgeRes.data??[];
   return {
-    id: profile.id,
-    rollNo: profile.student_code ?? "",
-    fullName: profile.full_name,
-    fatherName: profile.father_name ?? "",
-    phone: profile.phone ?? "",
-    guardianPhone: profile.father_phone ?? "",
-    batchId: batch ? uiBatchId(batch.sort_order) : "",
-    enrolledCourses: enrollments.map((e: any) => e.course_id),
-    msOfficeModules: enrollments.filter((e: any) => e.module_id).map((e: any) => e.module_id),
-    englishWpm: Math.round(avg(en, "official_wpm")),
-    englishAccuracy: Number(avg(en, "official_accuracy").toFixed(1)),
-    urduWpm: Math.round(avg(ur, "official_wpm")),
-    urduAccuracy: Number(avg(ur, "official_accuracy").toFixed(1)),
-    dailyTestAvgPct: Number(ranking?.tests_score ?? 0),
-    diaryCompletionPct: Number(ranking?.diary_score ?? 0),
-    attendancePct: eligible ? Number(((present / eligible) * 100).toFixed(1)) : 100,
-    lateMinutesTotal: attendance.reduce((n: number, a: any) => n + Number(a.late_minutes ?? 0), 0),
-    completedCatARounds: [],
-    catAQualifyingLessons: 0,
-    typingCourseLevel: 0,
-    compositeScore: Number(ranking?.composite_score ?? 0),
-    compositeBreakdown: {
-      total: Number(ranking?.composite_score ?? 0),
-      typingComponent: Number(ranking?.typing_score ?? 0),
-      testsAndDiaryComponent: Number((Number(ranking?.tests_score ?? 0) * 0.3 + Number(ranking?.diary_score ?? 0) * 0.1).toFixed(2)),
-      attendanceAndPunctualityComponent: Number((Number(ranking?.attendance_score ?? 0) * 0.15 + Number(ranking?.punctuality_score ?? 0) * 0.1).toFixed(2)),
+    id:profile.id,rollNo:profile.student_code??"",fullName:profile.full_name,
+    fatherName:profile.father_name??"",batchId:batch?uiBatchId(batch.sort_order):"",
+    enrolledCourses,msOfficeModules,
+    status:profile.account_status==="active"?"active":"inactive",
+    accountStatus:profile.account_status,
+    studentPhone:profile.phone??"",guardianPhone:profile.father_phone??"",
+    admissionDate:profile.admission_date??undefined,courseDurationMonths:profile.course_duration_months??null,
+    monthlyFeePkr:duration?Math.round(total/duration):0,
+    englishWpm:Math.round(avg(en,"official_wpm")),englishAccuracy:Number(avg(en,"official_accuracy").toFixed(1)),
+    urduWpm:Math.round(avg(ur,"official_wpm")),urduAccuracy:Number(avg(ur,"official_accuracy").toFixed(1)),
+    dailyTestAvgPct:Number(ranking?.tests_score??0),diaryCompletionPct:Number(ranking?.diary_score??0),
+    attendancePct:eligible?Number(((present/eligible)*100).toFixed(1)):100,
+    lateMinutesTotal:attendance.reduce((n:number,a:any)=>n+Number(a.late_minutes??0),0),
+    completedCatARounds:completedRounds,catAQualifyingLessons:0,typingCourseLevel:completedRounds.length?Math.max(...completedRounds):0,
+    compositeScore:Number(ranking?.composite_score??0),
+    compositeBreakdown:{
+      total:Number(ranking?.composite_score??0),typingComponent:Number(ranking?.typing_score??0),
+      testsAndDiaryComponent:Number((Number(ranking?.tests_score??0)*0.3+Number(ranking?.diary_score??0)*0.1).toFixed(2)),
+      attendanceAndPunctualityComponent:Number((Number(ranking?.attendance_score??0)*0.15+Number(ranking?.punctuality_score??0)*0.1).toFixed(2)),
     },
-    masteryBadge: (badgeRes.data ?? []).find((b: any) => b.badge_kind === "overall_mastery")?.tier ?? "None",
-    isSampleDemo: false,
-    feesDuePkr: feeRes.data ? Math.max(0, Number(feeRes.data.total_fee ?? 0) - Number(feeRes.data.discount_amount ?? 0) - Number(feeRes.data.adjustment_amount ?? 0)) : 0,
-    feeStatus: feeRes.data?.status ?? "unconfigured",
+    masteryBadge:badges.find((b:any)=>b.badge_kind==="overall_mastery")?.tier??"None",
+    isSampleDemo:false,feesDuePkr:Math.max(0,total-paid),feeStatus:plan?.status??"unconfigured",
   };
 }
 const englishPassage = "Digital skills create practical opportunities when learners practise consistently. Build accuracy first, keep a steady rhythm, and review every mistake. Small improvements each day can become strong professional habits.";
