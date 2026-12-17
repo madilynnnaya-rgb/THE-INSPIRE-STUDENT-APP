@@ -4,6 +4,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { COURSES, getBatchConfig, type BatchConfig, type CourseTrack } from '../../domain/academy';
 import { StudentLayout } from '../../layouts/StudentLayout';
+import { uploadMedia } from '../../lib/media';
+import { ProtectedMedia } from '../../components/ProtectedMedia';
 
 /* Helper to download binary PDF using Bearer token in memory */
 async function downloadProtectedPdf(url: string, filename: string, token: string | null) {
@@ -616,14 +618,15 @@ export const StudentLearningPage: React.FC = () => {
 
 /* ==================== SCREEN 15: DAILY DIARY ==================== */
 export const StudentDiaryPage: React.FC = () => {
-  const { apiFetch } = useAuth();
+  const { apiFetch, token } = useAuth();
   const { t } = useLanguage();
   const [submissions, setSubmissions] = useState<
-    Array<{ id: string; dateStr: string; summary: string; fileName: string; sizeBytes: number; reviewStatus: string; moderationNote?: string }>
+    Array<{ id: string; dateStr: string; summary: string; fileName: string; sizeBytes: number; mediaObjectId?: string | null; reviewStatus: string; moderationNote?: string }>
   >([]);
   const [summary, setSummary] = useState('');
   const [fileName, setFileName] = useState('');
-  const [fileBase64, setFileBase64] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [search, setSearch] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [error, setError] = useState('');
@@ -641,29 +644,36 @@ export const StudentDiaryPage: React.FC = () => {
   const onFilePick = (file: File | undefined) => {
     setError('');
     if (!file) return;
-    if (file.size > 1.5 * 1024 * 1024) {
-      setError('Diary image exceeds 1.5 MB maximum limit.');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Choose a JPEG, PNG or WebP image.');
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      setError('Choose an image smaller than 12 MB so it can be compressed safely.');
       return;
     }
     setFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => setFileBase64(String(reader.result || ''));
-    reader.readAsDataURL(file);
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
   };
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setStatusMsg('');
     try {
+      if (!selectedFile) throw new Error('Choose a diary photo first.');
+      const uploaded = await uploadMedia(selectedFile, 'daily_diary_image', token);
       await apiFetch('/api/student/diary', {
         method: 'POST',
-        body: JSON.stringify({ summary, fileName, fileBase64 }),
+        body: JSON.stringify({ summary, fileName: uploaded.fileName, mediaObjectId: uploaded.mediaObjectId }),
       });
       setStatusMsg('Daily diary uploaded and validated!');
       setSummary('');
       setFileName('');
-      setFileBase64('');
+      setSelectedFile(null);
+      setPreviewUrl('');
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Diary upload failed.');
@@ -719,9 +729,10 @@ export const StudentDiaryPage: React.FC = () => {
               </span>
             )}
           </label>
-          {fileBase64 && (
+          {previewUrl && (
             <div className="border border-border rounded-lg p-2 bg-surface-subtle w-fit">
-              <img src={fileBase64} alt="Diary preview" className="max-h-40 rounded object-contain" />
+              <img src={previewUrl} alt="Diary preview" className="max-h-40 rounded object-contain" />
+              <p className="text-label-sm text-muted mt-1">The image will be compressed and re-encoded before secure upload.</p>
             </div>
           )}
           {error && <div className="bg-danger-soft text-on-danger-soft rounded-DEFAULT p-3">{error}</div>}
@@ -753,6 +764,7 @@ export const StudentDiaryPage: React.FC = () => {
                 {s.dateStr} · {s.fileName}
               </p>
               <p className="font-body text-body-md text-navy">{s.summary}</p>
+              {s.mediaObjectId && <ProtectedMedia mediaObjectId={s.mediaObjectId} token={token} image className="mt-2 max-h-40 rounded object-contain" />}
               {s.moderationNote && (
                 <p className="text-label-sm text-warning mt-1">Admin Note: {s.moderationNote}</p>
               )}
