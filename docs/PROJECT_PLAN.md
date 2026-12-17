@@ -6,7 +6,7 @@ Production branch: main
 Supabase project: THE INSPIRE STUDENT APP (dtdlnwfztuwciqoxdimn)
 Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages.dev)
 
-> This file is the active project checklist. A box is checked only when the stated work has actually been verified. “Deployed” and “production verified” are tracked separately. Do not store secrets, passwords, tokens, or private keys here.
+> Historical audit snapshot: this file is retained for context. The active, continuously updated checklist is the repository-root `PLAN.md`; do not use the stale statuses below as current state. A box is checked only when the stated work was verified at the time of this snapshot. Never store secrets, passwords, tokens, or private keys here.
 
 ## 1. Initial audit
 
@@ -112,10 +112,6 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 - Preserve the approved Stitch design unless a change is necessary and documented.
 - Mark tasks complete only after verification. Track implemented, automated checks, CI, deployed, production verified, and owner manual acceptance separately.
 
-## 5. Current next actions
+## 5. Historical next actions
 
-1. Review the complete migration and correct RLS/function security before any schema deployment.
-2. Inspect and document all existing API routes and their data dependencies.
-3. Establish the production Cloudflare API/runtime architecture; the current Pages deployment is static-only.
-4. Bind the two existing R2 buckets only after the production Worker/API design is settled.
-5. Implement and verify the Supabase-backed production data layer.
+The actions below were written before the later 14-migration / 48-table foundation and Worker/Edge Function work. Use the repository-root `PLAN.md` and `docs/NEW_CHAT_HANDOFF.md` for current next actions.
