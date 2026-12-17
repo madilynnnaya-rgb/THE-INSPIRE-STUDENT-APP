@@ -31,7 +31,7 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 
 - [ ] Supabase application schema is not installed: public currently has no application tables and migration history is empty.
 - [x] Revoked EXECUTE on public.rls_auto_enable() from PUBLIC, anon, and authenticated while keeping its ensure_rls event trigger enabled; verified all three roles cannot execute it directly and Supabase security advisor returned no findings.
-- [ ] The migration file enables RLS on only a subset of tables and currently defines only a small set of policies; review and complete least-privilege policies before applying it.
+- [ ] The migration explicitly enables RLS on a subset of tables; the existing enabled ensure_rls event trigger should auto-enable RLS on newly created public tables. Verify actual RLS coverage after migration. The migration currently defines only 8 explicit policies for 44 tables, so least-privilege policy coverage must be completed before application data is exposed.
 - [ ] Frontend authentication currently calls the local /api contract; no Supabase client integration was found in the inspected source.
 - [ ] Root server.ts is an Express development server using an in-memory createStore(); it is not a durable production database backend.
 - [ ] worker/index.ts is only a partial API gateway: most /api/* routes return HTTP 501 and private-media GET checks only for a Bearer header, not a verified Supabase user/role.
