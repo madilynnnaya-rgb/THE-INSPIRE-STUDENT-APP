@@ -476,6 +476,7 @@ export const StudentTypingPracticePage: React.FC = () => {
   const lastSentTypedRef = useRef('');
   const telemetrySeqRef = useRef(0);
   const lastHeartbeatAtRef = useRef(Date.now());
+  const lastKeyActivityRef = useRef(Date.now());
   typedRef.current = typed;
 
   const loadData = useCallback(() => {
@@ -512,7 +513,7 @@ export const StudentTypingPracticePage: React.FC = () => {
     if (!sessionId || !sessionNonce || !navigator.onLine) return;
     const now = Date.now();
     const delta = typedRef.current.slice(lastSentTypedRef.current.length);
-    const visible = document.visibilityState === 'visible' && document.hasFocus();
+    const visible = document.visibilityState === 'visible' && document.hasFocus() && now - lastKeyActivityRef.current <= 10000;
     const elapsed = Math.min(10000, Math.max(0, now - lastHeartbeatAtRef.current));
     await sendTelemetry({
       eventType: 'heartbeat',
@@ -529,6 +530,7 @@ export const StudentTypingPracticePage: React.FC = () => {
     const onOff = () => {
       setDisconnectCount((c) => c + 1);
       offlineStartRef.current = Date.now();
+      lastHeartbeatAtRef.current = Date.now();
     };
     const onOn = () => {
       if (offlineStartRef.current) {
@@ -776,6 +778,7 @@ export const StudentTypingPracticePage: React.FC = () => {
                       setStarted(true);
                       void ensureActiveSession();
                     }
+                    lastKeyActivityRef.current = Date.now();
                     setTyped(e.target.value);
                   }}
                   placeholder={t('Type the passage above...')}
