@@ -815,7 +815,7 @@ Deno.serve(async (req: Request) => {
         const result=await createStudent(c,await req.json().catch(()=>({})));
         return json(result,201,origin);
       }
-      const resetMatch=path.match(/^\\/api\\/admin\\/students\\/([^/]+)\\/reset-link$/);
+      const resetMatch=path.match(new RegExp("^/api/admin/students/([^/]+)/reset-link$"));
       if(resetMatch&&method==="POST") {
         const {data:target}=await admin.from("profiles").select("*").eq("id",resetMatch[1]).eq("role","student").maybeSingle();
         if(!target||!batchAllowed(c,target.assigned_batch_id)) return fail("Student not found in your assigned scope.",404,origin);
@@ -823,7 +823,7 @@ Deno.serve(async (req: Request) => {
         await logAudit(c,"student.activation_link.created","profiles",target.id,target.assigned_batch_id,null,{activationIssued:true});
         return json({activationPath},200,origin);
       }
-      const studentMatch=path.match(/^\\/api\\/admin\\/students\\/([^/]+)$/);
+      const studentMatch=path.match(new RegExp("^/api/admin/students/([^/]+)$"));
       if(studentMatch&&method==="PATCH") {
         const body=await req.json().catch(()=>({}));
         const {data:before}=await admin.from("profiles").select("*").eq("id",studentMatch[1]).eq("role","student").maybeSingle();
@@ -866,7 +866,7 @@ Deno.serve(async (req: Request) => {
         const result=await createBatchAdmin(c,await req.json().catch(()=>({})));
         return json(result,201,origin);
       }
-      const batchAdminMatch=path.match(/^\\/api\\/admin\\/batch-admins\\/([^/]+)$/);
+      const batchAdminMatch=path.match(new RegExp("^/api/admin/batch-admins/([^/]+)$"));
       if(batchAdminMatch&&method==="PATCH") {
         if(c.profile.role!=="super_admin") return fail("Only Super Admin can manage Batch Admin accounts.",403,origin);
         const body=await req.json().catch(()=>({}));
@@ -887,7 +887,7 @@ Deno.serve(async (req: Request) => {
         await logAudit(c,"batch_admin.updated","profiles",before.id,after.assigned_batch_id,before,after);
         return json({batchAdmin:{id:after.id,fullName:after.full_name,phone:after.phone,batchScope:batch?uiBatchId(batch.sort_order):null,status:after.account_status}},200,origin);
       }
-      const inquiryMatch=path.match(/^\\/api\\/admin\\/inquiries\\/([^/]+)$/);
+      const inquiryMatch=path.match(new RegExp("^/api/admin/inquiries/([^/]+)$"));
       if(inquiryMatch&&method==="PATCH") {
         const body=await req.json().catch(()=>({}));
         const {data:before}=await admin.from("inquiries").select("*").eq("id",inquiryMatch[1]).maybeSingle();
