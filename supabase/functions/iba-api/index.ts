@@ -176,6 +176,124 @@ async function enrichStudent(profile: any) {
 }
 const englishPassage = "Digital skills create practical opportunities when learners practise consistently. Build accuracy first, keep a steady rhythm, and review every mistake. Small improvements each day can become strong professional habits.";
 const urduPassage = "ڈیجیٹل مہارتیں مسلسل مشق سے بہتر ہوتی ہیں۔ پہلے درستگی پر توجہ دیں، پھر رفتار بڑھائیں۔ ہر غلطی کا جائزہ لیں اور روزانہ تھوڑی بہتری کی کوشش کریں۔";
+async function createActivation(userId: string, portal: "student" | "admin", actorId: string | null) {
+  const token = randomToken();
+  const tokenHash = await textHash(token);
+  const now = new Date().toISOString();
+  await admin.from("account_activation_tokens").update({ used_at: now }).eq("user_id", userId).is("used_at", null);
+  const { error } = await admin.from("account_activation_tokens").insert({
+    user_id: userId, token_hash: tokenHash, expected_portal: portal,
+    expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), created_by: actorId,
+  });
+  if (error) throw error;
+  return `${portal === "student" ? "/student/login" : "/admin/login"}?activate=${encodeURIComponent(token)}`;
+}
+async function batchFromUi(value: string) {
+  const order = Number(String(value).replace("BATCH_", ""));
+  if (![1,2,3,4].includes(order)) return null;
+  const { data } = await admin.from("batches").select("*").eq("sort_order", order).maybeSingle();
+  return data;
+}
+async function courseFromUi(value: string) {
+  const map: Record<string,string> = {
+    "bilingual-typing":"bilingual-typing-office-automation",
+    "ai-website-dev":"ai-website-development",
+    "android-app-dev":"android-app-development",
+  };
+  const slug = map[value] ?? value;
+  const { data } = await admin.from("courses").select("*").eq("slug", slug).maybeSingle();
+  return data;
+}
+async function createStudent(ctx: Ctx, body: any) {
+  const batch = await batchFromUi(String(body.batchId ?? ""));
+  if (!batch || !batchAllowed(ctx, batch.id)) throw new Error("Selected batch is unavailable for your admin scope.");
+  const fullName = String(body.fullName ?? "").trim();
+  if (fullName.length < 2) throw new Error("Student full name is required.");
+  const emailAlias = `${randomToken().slice(0,18)}@students.theinspire.local`;
+  const tempPassword = randomToken() + "Aa1!";
+  const { data: authData, error: authError } = await admin.auth.admin.createUser({
+    email: emailAlias, password: tempPassword, email_confirm: true,
+    user_metadata: { full_name: fullName, role: "student", provisioned_by: ctx.user.id },
+  });
+  if (authError || !authData.user) throw authError ?? new Error("Could not create student authentication account.");
+  try {
+    const { data: profile, error: profileError } = await admin.rpc("create_student_profile", {
+      p_user_id: authData.user.id, p_full_name: fullName, p_batch_id: batch.id,
+      p_phone: String(body.studentPhone ?? "").trim() || null,
+      p_father_name: String(body.fatherName ?? "").trim() || null,
+      p_father_phone: String(body.guardianPhone ?? "").trim() || null,
+      p_admission_date: pktParts().dateStr,
+      p_course_duration_months: body.courseDurationMonths ? Number(body.courseDurationMonths) : null,
+      p_created_by: ctx.user.id,
+    });
+    if (profileError || !profile) throw profileError ?? new Error("Could not create student profile.");
+    const enrolled = Array.isArray(body.enrolledCourses) ? body.enrolledCourses : [];
+    const enrollmentRows: any[] = [];
+    for (const item of enrolled) {
+      const course = await courseFromUi(String(item));
+      if (!course) continue;
+      if (course.slug === "ms-office") {
+        const modules = Array.isArray(body.msOfficeModules) ? body.msOfficeModules : [];
+        for (const moduleName of modules) {
+          const moduleSlug = String(moduleName).toLowerCase().replace(/\s+/g,"-");
+          const { data: moduleRow } = await admin.from("course_modules").select("id").eq("course_id",course.id).eq("slug",moduleSlug).maybeSingle();
+          if (moduleRow) enrollmentRows.push({student_id:profile.id,course_id:course.id,module_id:moduleRow.id,start_date:pktParts().dateStr,status:"active",assigned_by:ctx.user.id});
+        }
+      } else {
+        enrollmentRows.push({student_id:profile.id,course_id:course.id,start_date:pktParts().dateStr,status:"active",assigned_by:ctx.user.id});
+      }
+    }
+    if (enrollmentRows.length) {
+      const {error:enrollError}=await admin.from("student_enrollments").insert(enrollmentRows);
+      if(enrollError) throw enrollError;
+    }
+    const monthlyFee = Math.max(0,Number(body.monthlyFeePkr)||0);
+    const duration = Math.max(1,Number(body.courseDurationMonths)||1);
+    if(monthlyFee>0) {
+      const {error:feeError}=await admin.from("fee_plans").insert({
+        student_id:profile.id,currency:"PKR",total_fee:monthlyFee*duration,
+        discount_amount:0,adjustment_amount:0,status:"active",
+        effective_from:pktParts().dateStr,created_by:ctx.user.id,
+      });
+      if(feeError) throw feeError;
+    }
+    const activationPath=await createActivation(profile.id,"student",ctx.user.id);
+    await logAudit(ctx,"student.created","profiles",profile.id,batch.id,null,{full_name:fullName,student_code:profile.student_code,assigned_batch_id:batch.id});
+    return {student:await enrichStudent(profile),activationPath};
+  } catch (error) {
+    await admin.auth.admin.deleteUser(authData.user.id).catch(()=>{});
+    throw error;
+  }
+}
+async function createBatchAdmin(ctx: Ctx, body: any) {
+  if(ctx.profile.role!=="super_admin") throw new Error("Only Super Admin can create Batch Admin accounts.");
+  const batch=await batchFromUi(String(body.batchScope??""));
+  const fullName=String(body.fullName??"").trim();
+  const email=String(body.email??"").trim().toLowerCase();
+  if(!batch||!fullName||!email.includes("@")) throw new Error("Name, valid email, and batch assignment are required.");
+  const {data:existing}=await admin.from("profiles").select("id,account_status").eq("role","batch_admin").eq("assigned_batch_id",batch.id).maybeSingle();
+  if(existing) throw new Error("A Batch Admin already exists for this batch. Reactivate or update that account instead.");
+  const tempPassword=randomToken()+"Aa1!";
+  const {data:authData,error:authError}=await admin.auth.admin.createUser({
+    email,password:tempPassword,email_confirm:true,
+    user_metadata:{full_name:fullName,role:"batch_admin",batch_scope:batch.id},
+  });
+  if(authError||!authData.user) throw authError??new Error("Could not create Batch Admin login.");
+  try {
+    const {data:profile,error}=await admin.from("profiles").insert({
+      id:authData.user.id,role:"batch_admin",account_status:"pending_activation",
+      full_name:fullName,phone:String(body.phone??"").trim()||null,
+      assigned_batch_id:batch.id,created_by:ctx.user.id,must_change_password:true,
+    }).select("*").single();
+    if(error) throw error;
+    const activationPath=await createActivation(profile.id,"admin",ctx.user.id);
+    await logAudit(ctx,"batch_admin.created","profiles",profile.id,batch.id,null,{full_name:fullName,assigned_batch_id:batch.id});
+    return {batchAdmin:{id:profile.id,fullName:profile.full_name,phone:profile.phone,batchScope:uiBatchId(batch.sort_order),status:profile.account_status},activationPath};
+  } catch(error) {
+    await admin.auth.admin.deleteUser(authData.user.id).catch(()=>{});
+    throw error;
+  }
+}
 async function publicHome() {
   const [courses, week, month, testimonials, showcase, homePage] = await Promise.all([
     admin.from("courses").select("id,slug,name_en,name_ur,category,sort_order").eq("is_active", true).order("sort_order"),
@@ -518,20 +636,32 @@ Deno.serve(async (req: Request) => {
       return json({needsSuperAdminClaim:!count},200,origin);
     }
     if(path==="/api/auth/claim-admin"&&method==="POST") {
-      const bootstrapEmail=Deno.env.get("SUPER_ADMIN_BOOTSTRAP_EMAIL");
-      if(!bootstrapEmail) return fail("Initial Super Admin email has not been configured. Academy owner verification is required before the first administrator can be created.",503,origin);
+      const {data:bootstrap}=await admin.from("academy_bootstrap").select("*").eq("singleton",true).maybeSingle();
+      if(!bootstrap?.owner_email) return fail("The academy owner's email address must be configured before the first administrator can be invited.",503,origin);
+      if(bootstrap.claimed_at) return fail("The first Super Admin invitation has already been issued.",409,origin);
       const {count}=await admin.from("profiles").select("id",{count:"exact",head:true}).eq("role","super_admin");
-      if(count) return fail("The first Super Admin account has already been claimed.",409,origin);
-      const body=await req.json().catch(()=>({}));
-      if(String(body.email??"").toLowerCase()!==bootstrapEmail.toLowerCase()) return fail("This email is not authorized to claim the academy workspace.",403,origin);
-      const randomPassword=randomToken()+ "aA1!";
-      const {data:userData,error:createError}=await admin.auth.admin.createUser({email:bootstrapEmail,password:randomPassword,email_confirm:false,user_metadata:{full_name:"Mr. Adeel Bhatti",role:"super_admin"}});
-      if(createError||!userData.user) throw createError??new Error("Unable to create initial administrator.");
-      const {error:profileError}=await admin.from("profiles").insert({id:userData.user.id,role:"super_admin",account_status:"pending_activation",full_name:"Mr. Adeel Bhatti",must_change_password:true});
+      if(count) return fail("The first Super Admin account has already been created.",409,origin);
+      const token=randomToken();
+      const tokenHash=await textHash(token);
+      const redirectTo=`${APP_ORIGIN}/admin/login?activate=${encodeURIComponent(token)}`;
+      const {data:invite,error:inviteError}=await admin.auth.admin.inviteUserByEmail(bootstrap.owner_email,{
+        data:{full_name:"Mr. Adeel Bhatti",role:"super_admin"},
+        redirectTo,
+      });
+      if(inviteError||!invite.user) throw inviteError??new Error("Unable to send the Super Admin invitation email.");
+      const {error:profileError}=await admin.from("profiles").insert({
+        id:invite.user.id,role:"super_admin",account_status:"pending_activation",
+        full_name:"Mr. Adeel Bhatti",created_by:null,must_change_password:true,
+      });
       if(profileError) throw profileError;
-      const {data:linkData,error:linkError}=await admin.auth.admin.generateLink({type:"invite",email:bootstrapEmail,options:{redirectTo:APP_ORIGIN+"/admin/login"}});
-      if(linkError) throw linkError;
-      return json({ok:true,message:"An administrator activation email has been sent to the configured academy owner address."},201,origin);
+      const {error:tokenError}=await admin.from("account_activation_tokens").insert({
+        user_id:invite.user.id,token_hash:tokenHash,expected_portal:"admin",
+        expires_at:new Date(Date.now()+7*86400000).toISOString(),
+      });
+      if(tokenError) throw tokenError;
+      const {error:claimError}=await admin.from("academy_bootstrap").update({claimed_at:new Date().toISOString()}).eq("singleton",true);
+      if(claimError) throw claimError;
+      return json({ok:true,message:"A single-use Super Admin activation link has been sent to the academy owner's email address."},201,origin);
     }
     if(path==="/api/auth/login"&&method==="POST") {
       const body=await req.json().catch(()=>({}));
