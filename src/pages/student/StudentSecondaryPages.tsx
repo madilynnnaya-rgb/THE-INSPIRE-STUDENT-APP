@@ -985,6 +985,7 @@ export const StudentPortfolioPage: React.FC = () => {
       itemType: string;
       externalUrl?: string;
       fileName?: string;
+      mediaObjectId?: string | null;
       consentToShowcase: boolean;
       adminShowcaseStatus: string;
     }>;
@@ -997,7 +998,7 @@ export const StudentPortfolioPage: React.FC = () => {
   const [itemType, setItemType] = useState<'image' | 'document' | 'external_link'>('external_link');
   const [externalUrl, setExternalUrl] = useState('');
   const [fileName, setFileName] = useState('');
-  const [fileBase64, setFileBase64] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
@@ -1016,6 +1017,13 @@ export const StudentPortfolioPage: React.FC = () => {
     setErr('');
     setMsg('');
     try {
+      let mediaObjectId: string | undefined;
+      if (itemType !== 'external_link') {
+        if (!selectedFile) throw new Error('Choose a portfolio file first.');
+        const purpose = itemType === 'image' ? 'portfolio_image' : 'portfolio_document';
+        const uploaded = await uploadMedia(selectedFile, purpose, token);
+        mediaObjectId = uploaded.mediaObjectId;
+      }
       await apiFetch('/api/student/portfolio', {
         method: 'POST',
         body: JSON.stringify({
@@ -1024,13 +1032,16 @@ export const StudentPortfolioPage: React.FC = () => {
           itemType,
           externalUrl: itemType === 'external_link' ? externalUrl : undefined,
           fileName: itemType !== 'external_link' ? fileName : undefined,
-          fileBase64: itemType !== 'external_link' ? fileBase64 : undefined,
+          mediaObjectId,
           consentToShowcase: consent,
         }),
       });
       setMsg('Portfolio item saved!');
       setTitle('');
       setExternalUrl('');
+      setFileName('');
+      setSelectedFile(null);
+      setConsent(false);
       load();
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Unable to upload portfolio item.');
@@ -1134,9 +1145,7 @@ export const StudentPortfolioPage: React.FC = () => {
                 const f = e.target.files?.[0];
                 if (!f) return;
                 setFileName(f.name);
-                const r = new FileReader();
-                r.onload = () => setFileBase64(String(r.result || ''));
-                r.readAsDataURL(f);
+                setSelectedFile(f);
               }}
               className="text-body-md"
             />
@@ -1170,6 +1179,15 @@ export const StudentPortfolioPage: React.FC = () => {
                 <span className="text-label-sm text-muted">{item.courseId}</span>
               </div>
               <h3 className="font-headline text-headline-sm text-navy mt-2">{item.title}</h3>
+              {item.mediaObjectId && (
+                <ProtectedMedia
+                  mediaObjectId={item.mediaObjectId}
+                  token={token}
+                  image={item.itemType === 'image'}
+                  className="mt-2 max-h-40 rounded object-contain"
+                  label={t('Open portfolio file')}
+                />
+              )}
               {item.externalUrl && (
                 <a
                   href={item.externalUrl}
