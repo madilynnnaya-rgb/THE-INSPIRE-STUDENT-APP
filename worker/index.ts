@@ -3,7 +3,7 @@ export interface Env {
   R2_PUBLIC: R2BucketLike;
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
-  SUPABASE_ANON_JWT: string;
+
   PUBLIC_APP_ORIGIN: string;
   PUBLIC_MEDIA_BASE_URL?: string;
   TURNSTILE_SECRET_KEY?: string;
@@ -44,9 +44,9 @@ const corsHeaders = (origin: string | null, allowed: string) => ({
 async function callEdge(env: Env, path: string, method: string, authorization: string | null, body?: unknown, workerSecret?: string): Promise<Response> {
   const headers = new Headers({
     apikey: env.SUPABASE_ANON_KEY,
-    authorization: authorization || `Bearer ${env.SUPABASE_ANON_JWT}`,
     accept: "application/json",
   });
+  if (authorization) headers.set("authorization", authorization);
   if (body !== undefined) headers.set("content-type", "application/json");
   if (workerSecret) headers.set("x-iba-worker-secret", workerSecret);
   return fetch(env.SUPABASE_URL + "/functions/v1/iba-api" + path, {
@@ -146,7 +146,7 @@ export default {
     }
     if (!url.pathname.startsWith("/api/")) return json({ error: "Not found." }, 404, allowedOrigin);
 
-    if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_ANON_JWT) {
+    if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
       return json({ error: "The academy API is not configured. Contact the website administrator." }, 503, allowedOrigin);
     }
 
@@ -175,7 +175,8 @@ export default {
 
     const headers = new Headers();
     headers.set("apikey", env.SUPABASE_ANON_KEY);
-    headers.set("authorization", request.headers.get("authorization") || `Bearer ${env.SUPABASE_ANON_JWT}`);
+    const userAuthorization = request.headers.get("authorization");
+    if (userAuthorization) headers.set("authorization", userAuthorization);
     headers.set("content-type", request.headers.get("content-type") || "application/json");
     headers.set("accept", request.headers.get("accept") || "application/json");
     headers.set("x-client-info", "the-inspire-student-app-cloudflare-pages-function");
