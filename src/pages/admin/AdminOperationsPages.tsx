@@ -31,16 +31,6 @@ interface BuilderMcq {
   correctIndex: number;
 }
 
-function buildStarter20Questions(courseId: CourseId): BuilderMcq[] {
-  const courseTitle = COURSES.find((c) => c.id === courseId)?.title ?? 'Lecture Topic';
-  return Array.from({ length: 20 }, (_, i) => ({
-    id: `q-${i + 1}`,
-    prompt: `${courseTitle} — Lecture Check Question #${i + 1}`,
-    options: ['Primary workflow option A', 'Alternative option B', 'Incorrect option C', 'None of the above'],
-    correctIndex: 0,
-  }));
-}
-
 /* ==================== SCREEN 27: ASSESSMENT & TEST MANAGER ==================== */
 export const AdminAssessmentsPage: React.FC = () => {
   const { apiFetch, user } = useAuth();
@@ -66,7 +56,7 @@ export const AdminAssessmentsPage: React.FC = () => {
   const [batchId, setBatchId] = useState<BatchId>(user?.batchScope ?? 'BATCH_1');
   const [courseId, setCourseId] = useState<CourseId>('ms-office');
   const [title, setTitle] = useState('');
-  const [questions, setQuestions] = useState<BuilderMcq[]>(() => buildStarter20Questions('ms-office'));
+  const [questions, setQuestions] = useState<BuilderMcq[]>([]);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -184,13 +174,6 @@ export const AdminAssessmentsPage: React.FC = () => {
                 <option key={c.id} value={c.id}>{c.title}</option>
               ))}
             </select>
-            <button
-              type="button"
-              onClick={() => setQuestions(buildStarter20Questions(courseId))}
-              className="min-h-10 px-3 rounded-DEFAULT bg-surface-subtle border border-border text-navy text-label-sm"
-            >
-              {t('Populate 20-MCQ Template')}
-            </button>
             <input
               type="text"
               required
