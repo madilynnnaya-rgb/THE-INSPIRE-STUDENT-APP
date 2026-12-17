@@ -805,8 +805,11 @@ async function adminAttendance(ctx: Ctx, url: URL) {
   }));
   return {dateStr,batchId:batchArg,students,entries:mappedEntries,holidays:(holidays.data??[]).map((h:any)=>h.holiday_date)};
 }
-async function attendanceScores(studentId:string) {
-  const {data:rows}=await admin.from("attendance_records").select("status,late_minutes").eq("student_id",studentId);
+async function attendanceScores(studentId:string,periodStart?:string,periodEnd?:string) {
+  let q=admin.from("attendance_records").select("status,late_minutes").eq("student_id",studentId);
+  if(periodStart) q=q.gte("instructional_date",periodStart);
+  if(periodEnd) q=q.lte("instructional_date",periodEnd);
+  const {data:rows}=await q;
   const records=rows??[];
   const eligible=records.filter((r:any)=>["present","late","absent"].includes(r.status));
   const attended=eligible.filter((r:any)=>["present","late"].includes(r.status)).length;
@@ -815,10 +818,10 @@ async function attendanceScores(studentId:string) {
   const punctualityScore=attended?Number((onTime/attended*100).toFixed(2)):0;
   return {attendanceScore,punctualityScore};
 }
-async function recalculateAttendanceSnapshots(studentId:string,batchId:string) {
-  const {attendanceScore,punctualityScore}=await attendanceScores(studentId);
-  const {data:snapshots}=await admin.from("ranking_snapshots").select("*").eq("student_id",studentId);
+async function recalculateAttendanceSnapshots(studentId:string,batchId:string,changedDate:string) {
+  const {data:snapshots}=await admin.from("ranking_snapshots").select("*").eq("student_id",studentId).lte("period_start",changedDate).gte("period_end",changedDate);
   for(const row of snapshots??[]) {
+    const {attendanceScore,punctualityScore}=await attendanceScores(studentId,row.period_start,row.period_end);
     const typing=Number(row.typing_score??0),tests=Number(row.tests_score??0),diary=Number(row.diary_score??0);
     const composite=Number((typing*0.35+tests*0.30+diary*0.10+attendanceScore*0.15+punctualityScore*0.10).toFixed(2));
     await admin.from("ranking_snapshots").update({attendance_score:attendanceScore,punctuality_score:punctualityScore,composite_score:composite,computed_at:new Date().toISOString()}).eq("id",row.id);
@@ -826,13 +829,14 @@ async function recalculateAttendanceSnapshots(studentId:string,batchId:string) {
 }
 async function attendancePreview(entry:any,newStatus:string,newLateMinutes:number) {
   const {data:profile}=await admin.from("profiles").select("full_name,assigned_batch_id").eq("id",entry.student_id).maybeSingle();
-  const {data:records}=await admin.from("attendance_records").select("status,late_minutes").eq("student_id",entry.student_id);
+  const {data:snapshot}=await admin.from("ranking_snapshots").select("*").eq("student_id",entry.student_id).lte("period_start",entry.instructional_date).gte("period_end",entry.instructional_date).order("computed_at",{ascending:false}).limit(1).maybeSingle();
+  const {data:records}=await admin.from("attendance_records").select("id,status,late_minutes").eq("student_id",entry.student_id).gte("instructional_date",snapshot?.period_start??entry.instructional_date).lte("instructional_date",snapshot?.period_end??entry.instructional_date);
   const current=records??[];
-  const beforeScores=await attendanceScores(entry.student_id);
+  const beforeScores=await attendanceScores(entry.student_id,snapshot?.period_start??entry.instructional_date,snapshot?.period_end??entry.instructional_date);
   const beforeEligible=current.filter((r:any)=>["present","late","absent"].includes(r.status));
   const beforeAttended=beforeEligible.filter((r:any)=>["present","late"].includes(r.status)).length;
   const beforeOnTime=beforeEligible.filter((r:any)=>r.status==="present").length;
-  const afterRows=current.filter((r:any)=>r!==entry);
+  const afterRows=current.filter((r:any)=>r.id!==entry.id);
   const afterStatus=({Present:"present",Late:"late",Absent:"absent","Approved Leave":"leave"} as Record<string,string>)[newStatus]??newStatus.toLowerCase();
   afterRows.push({status:afterStatus,late_minutes:newLateMinutes});
   const eligible=afterRows.filter((r:any)=>["present","late","absent"].includes(r.status));
@@ -840,7 +844,6 @@ async function attendancePreview(entry:any,newStatus:string,newLateMinutes:numbe
   const onTime=eligible.filter((r:any)=>r.status==="present").length;
   const afterAttendance=eligible.length?Number((attended/eligible.length*100).toFixed(2)):0;
   const afterPunctuality=attended?Number((onTime/attended*100).toFixed(2)):0;
-  const {data:snapshot}=await admin.from("ranking_snapshots").select("*").eq("student_id",entry.student_id).order("computed_at",{ascending:false}).limit(1).maybeSingle();
   const typing=Number(snapshot?.typing_score??0),tests=Number(snapshot?.tests_score??0),diary=Number(snapshot?.diary_score??0);
   const beforeComposite=Number(snapshot?.composite_score??(typing*0.35+tests*0.30+diary*0.10+beforeScores.attendanceScore*0.15+beforeScores.punctualityScore*0.10));
   const afterComposite=Number((typing*0.35+tests*0.30+diary*0.10+afterAttendance*0.15+afterPunctuality*0.10).toFixed(2));
@@ -869,7 +872,7 @@ async function saveAttendance(ctx:Ctx,studentId:string,statusLabel:string,lateMi
   const {data:after,error}=await admin.from("attendance_records").upsert(patch,{onConflict:"student_id,instructional_date"}).select("*").single();
   if(error) throw error;
   await logAudit(ctx,before?"attendance.updated":"attendance.marked","attendance_records",after.id,batchId,before,after);
-  await recalculateAttendanceSnapshots(studentId,batchId);
+  await recalculateAttendanceSnapshots(studentId,batchId,dateStr);
   return after;
 }
 async function adminCourses(ctx: Ctx) {
@@ -1428,7 +1431,7 @@ Deno.serve(async (req: Request) => {
           const {error}=await admin.from("attendance_records").insert(rows);
           if(error) throw error;
           await logAudit(c,"attendance.bulk_marked","attendance_records",null,batch.id,null,{dateStr,markedCount:rows.length,status:"present"});
-          for(const row of rows) await recalculateAttendanceSnapshots(row.student_id,batch.id);
+          for(const row of rows) await recalculateAttendanceSnapshots(row.student_id,batch.id,dateStr);
         }
         return json({markedCount:rows.length,dateStr},201,origin);
       }
