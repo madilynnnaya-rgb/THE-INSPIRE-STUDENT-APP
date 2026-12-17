@@ -1643,13 +1643,57 @@ Deno.serve(async (req: Request) => {
         }
         return json({rounds:result,completedRounds:completed},200,origin);
       }
-      if(path==="/api/student/diary"&&method==="POST") return fail("Diary image upload must use the secure R2 media endpoint; it is not accepted as inline Base64.",501,origin);
+      if(path==="/api/student/diary"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const summary=String(body.summary??"").trim();
+        if(!summary||summary.length>2000) return fail("Write a short diary reflection (up to 2,000 characters).",400,origin);
+        const now=pktParts();
+        const batch=await getBatch(c);
+        if(!batch) return fail("Student has no assigned batch.",403,origin);
+        if(now.weekday===0||now.weekday===6) return fail("Diary submission is not required on weekends.",409,origin);
+        const {data:holiday}=await admin.from("academy_holidays").select("id").eq("holiday_date",now.dateStr).eq("is_active",true).maybeSingle();
+        if(holiday) return fail("Diary submission is not required on academy holidays.",409,origin);
+        const {data:attendance}=await admin.from("attendance_records").select("status").eq("student_id",c.user.id).eq("instructional_date",now.dateStr).maybeSingle();
+        if(attendance&&["absent","leave"].includes(attendance.status)) return fail("No diary backlog is created for absent or approved-leave days.",409,origin);
+        const mediaId=String(body.mediaObjectId??"");
+        const {data:media}=await admin.from("media_objects").select("*").eq("id",mediaId).eq("owner_id",c.user.id).eq("purpose","daily_diary_image").eq("processing_status","ready").maybeSingle();
+        if(!media||media.mime_type!=="image/webp"||Number(media.file_size_bytes)>1572864) return fail("Upload a valid compressed diary WebP image (maximum 1.5 MB).",400,origin);
+        const {data:existing}=await admin.from("daily_diary_entries").select("*").eq("student_id",c.user.id).eq("instructional_date",now.dateStr).maybeSingle();
+        if(existing&&existing.status!=="needs_revision") return fail("Today's diary has already been submitted.",409,origin);
+        const payload={student_id:c.user.id,instructional_date:now.dateStr,summary,media_object_id:media.id,status:"submitted",submitted_at:new Date().toISOString()};
+        const {data:entry,error}=await admin.from("daily_diary_entries").upsert(payload,{onConflict:"student_id,instructional_date"}).select("*").single();
+        if(error) throw error;
+        return json({entry:{id:entry.id,dateStr:entry.instructional_date,reviewStatus:"Submitted",mediaObjectId:entry.media_object_id}},201,origin);
+      }
       if(path==="/api/student/portfolio"&&method==="POST") {
         const body=await req.json().catch(()=>({}));
-        if(body.itemType!=="external_link") return fail("Portfolio file uploads must use the secure R2 media endpoint.",501,origin);
-        const {data,error}=await admin.from("portfolio_items").insert({student_id:c.user.id,title:String(body.title??"").trim(),item_type:"external_link",external_url:String(body.externalUrl??""),visibility:"private",consent_status:"pending",status:"published"}).select("*").single();
+        const title=String(body.title??"").trim();
+        if(!title) return fail("Portfolio title is required.",400,origin);
+        const course=await courseFromUi(String(body.courseId??""));
+        if(!course) return fail("Select a valid course.",400,origin);
+        const {data:enrollment}=await admin.from("student_enrollments").select("id").eq("student_id",c.user.id).eq("course_id",course.id).eq("status","active").maybeSingle();
+        if(!enrollment) return fail("You are not enrolled in this course.",403,origin);
+        const itemType=String(body.itemType??"");
+        let mediaId=null,externalUrl=null;
+        if(itemType==="external_link") {
+          externalUrl=String(body.externalUrl??"").trim();
+          if(!externalUrl.startsWith("https://")) return fail("Portfolio links must use HTTPS.",400,origin);
+        } else if(itemType==="image"||itemType==="document") {
+          mediaId=String(body.mediaObjectId??"");
+          const purpose=itemType==="image"?"portfolio_image":"portfolio_document";
+          const {data:media}=await admin.from("media_objects").select("*").eq("id",mediaId).eq("owner_id",c.user.id).eq("purpose",purpose).eq("processing_status","ready").maybeSingle();
+          if(!media) return fail("Upload a valid portfolio file through secure R2 storage first.",400,origin);
+          if(itemType==="image"&&(media.mime_type!=="image/webp"||Number(media.file_size_bytes)>5242880)) return fail("Portfolio images must be compressed WebP files up to 5 MB.",400,origin);
+          if(itemType==="document"&&media.mime_type!=="application/pdf") return fail("Portfolio documents must be PDF files.",400,origin);
+        } else return fail("Unsupported portfolio item type.",400,origin);
+        const consent=Boolean(body.consentToShowcase);
+        const {data:item,error}=await admin.from("portfolio_items").insert({
+          student_id:c.user.id,course_id:course.id,title,description:String(body.description??""),
+          item_type:itemType,media_object_id:mediaId,external_url:externalUrl,
+          visibility:"private",consent_status:"pending",consent_recorded_at:consent?new Date().toISOString():null,status:"published",
+        }).select("*").single();
         if(error) throw error;
-        return json({item:data},201,origin);
+        return json({item:{id:item.id,title:item.title,mediaObjectId:item.media_object_id,consentToShowcase:consent,adminShowcaseStatus:consent?"Pending Review":"Private"}},201,origin);
       }
       const consentMatch=path.match(/^\/api\/student\/portfolio\/([^/]+)\/consent$/);
       if(consentMatch&&method==="PATCH") {
@@ -1657,9 +1701,20 @@ Deno.serve(async (req: Request) => {
         const {data:item}=await admin.from("portfolio_items").select("*").eq("id",consentMatch[1]).eq("student_id",c.user.id).maybeSingle();
         if(!item) return fail("Portfolio item not found.",404,origin);
         const consent=Boolean(body.consent);
-        const {data,error}=await admin.from("portfolio_items").update({consent_status:consent?"approved":"revoked",consent_recorded_at:consent?new Date().toISOString():null,visibility:consent?"share_link":"private"}).eq("id",item.id).select("*").single();
+        const {data:updated,error}=await admin.from("portfolio_items").update({
+          consent_status:consent?"pending":"revoked",consent_recorded_at:consent?new Date().toISOString():null,
+          visibility:"private",approved_by:null,approved_at:null,
+        }).eq("id",item.id).select("*").single();
         if(error) throw error;
-        return json({item:data},200,origin);
+        return json({item:updated},200,origin);
+      }
+      const studentCertificatePdfMatch=path.match(/^\/api\/student\/certificates\/([^/]+)\/pdf$/);
+      if(studentCertificatePdfMatch&&method==="GET") {
+        const {data:cert}=await admin.from("certificates").select("*").eq("id",studentCertificatePdfMatch[1]).eq("student_id",c.user.id).maybeSingle();
+        if(!cert) return fail("Certificate not found.",404,origin);
+        const {data:student}=await admin.from("profiles").select("full_name,student_code").eq("id",c.user.id).single();
+        const code=(await hmacHex("certificate:"+cert.id)).slice(0,32).toUpperCase();
+        return pdfResponse(["THE INSPIRE BUSINESS ACADEMY","CERTIFICATE OF ACHIEVEMENT","This certifies that "+student.full_name,"Roll No: "+student.student_code,"has successfully completed: "+cert.credential_title,"Issue Date: "+cert.issue_date,"Verification Code: "+code,"Status: "+cert.status,"Signed: "+cert.signatory_name,cert.signatory_role??""],"iba-certificate-"+cert.id+".pdf",origin);
       }
       return fail("This student API operation is not implemented yet.",501,origin);
     }
@@ -2086,14 +2141,6 @@ Deno.serve(async (req: Request) => {
         if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Certificate is outside your assigned batch.",403,origin);
         const code=(await hmacHex("certificate:"+cert.id)).slice(0,32).toUpperCase();
         if(await textHash(code)!==cert.verification_nonce_hash) return fail("Certificate verification data is invalid.",500,origin);
-        return pdfResponse(["THE INSPIRE BUSINESS ACADEMY","CERTIFICATE OF ACHIEVEMENT","This certifies that "+student.full_name,"Roll No: "+student.student_code,"has successfully completed: "+cert.credential_title,"Issue Date: "+cert.issue_date,"Verification Code: "+code,"Status: "+cert.status,"Signed: "+cert.signatory_name,cert.signatory_role??""],"iba-certificate-"+cert.id+".pdf",origin);
-      }
-      const studentCertificatePdfMatch=path.match(new RegExp("^/api/student/certificates/([^/]+)/pdf$"));
-      if(studentCertificatePdfMatch&&method==="GET") {
-        const {data:cert}=await admin.from("certificates").select("*").eq("id",studentCertificatePdfMatch[1]).eq("student_id",c.user.id).maybeSingle();
-        if(!cert) return fail("Certificate not found.",404,origin);
-        const {data:student}=await admin.from("profiles").select("full_name,student_code").eq("id",c.user.id).single();
-        const code=(await hmacHex("certificate:"+cert.id)).slice(0,32).toUpperCase();
         return pdfResponse(["THE INSPIRE BUSINESS ACADEMY","CERTIFICATE OF ACHIEVEMENT","This certifies that "+student.full_name,"Roll No: "+student.student_code,"has successfully completed: "+cert.credential_title,"Issue Date: "+cert.issue_date,"Verification Code: "+code,"Status: "+cert.status,"Signed: "+cert.signatory_name,cert.signatory_role??""],"iba-certificate-"+cert.id+".pdf",origin);
       }
       if(path==="/api/admin/reports/preview"&&method==="GET") {
