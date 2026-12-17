@@ -10,7 +10,7 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
 - [x] GitHub repository connected and current source inspected.
 - [x] Supabase project confirmed `ACTIVE_HEALTHY`.
-- [x] Supabase migration registry currently reports 14 applied migrations (latest applied timestamp `20261217212229`).
+- [x] Supabase migration registry currently reports 15 applied migrations (latest applied timestamp `20261217214719`).
 - [x] Supabase Edge Function `iba-api` exists and is ACTIVE (version 40, re-verified during continuation audit).
 - [ ] Full application build, type-check and automated test suite verified.
 - [ ] Production Cloudflare deployment verified against current GitHub commit.
@@ -154,8 +154,8 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
 - [x] Re-verified repository default branch `main` and GitHub push/admin permission.
 - [x] Re-verified Supabase project `dtdlnwfztuwciqoxdimn` is `ACTIVE_HEALTHY`.
-- [x] Re-verified 14 applied migrations and `iba-api` Edge Function ACTIVE at version 40.
-- [x] Re-ran the Supabase security advisor: one warning remains (`auth_leaked_password_protection` disabled); other advisor categories were not re-run in this pass.
+- [x] Re-verified 15 applied migrations and `iba-api` Edge Function ACTIVE at version 41.
+- [x] Re-ran the Supabase security advisor: one warning remains (`auth_leaked_password_protection` disabled); performance advisor no longer reports missing FK indexes after the additive index migration, but reports 104 INFO-only unused indexes on the currently near-empty database.
 - [x] Re-checked live data: 4 batches, 10 courses, 3 course modules; the confirmed owner Auth user existed without a profile, so the active Super Admin profile has now been provisioned; `media_objects` remains empty and the bootstrap row is claimed.
 - [x] Configure the owner bootstrap record and provision the first Super Admin profile using the already-existing confirmed Auth user. Owner login remains unverified because no sign-in has yet occurred.
 - [ ] Continue endpoint-by-endpoint API contract audit and implement missing functionality before marking features complete.
@@ -172,8 +172,17 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [x] Updated the Cloudflare Worker to send the Supabase publishable key in `apikey` and forward only real user Authorization headers; the Worker no longer depends on the empty `SUPABASE_ANON_JWT` variable.
 - [x] Updated `iba-api` to accept anonymous requests using the publishable key while continuing to validate user JWTs with `authClient.auth.getUser` and enforce profile/role checks in code.
 - [x] Deployed `iba-api` version 41 with `verify_jwt=false`; the function performs its own session validation. Student/admin routes retain explicit role guards.
-- [ ] Verify production login and public API behavior after the Pages deployment for commit `048607ac27136c1ac9e4f411e252b33c80192c22` completes.
+- [x] Verified the Pages build/deploy for commit `048607ac27136c1ac9e4f411e252b33c80192c22` completed successfully. A later documentation/migration-file deployment for commit `10e76ed4ad6ecedfd357e575b92ba0766838ef3d` was queued at the last check; production API/login still need live verification.
 - [ ] Configure the remaining Cloudflare secrets `IBA_WORKER_SHARED_SECRET` and `TURNSTILE_SECRET_KEY` for secure media completion and admissions verification. Both are currently empty in production and preview.
 - [ ] Enable Supabase Auth leaked-password protection; the security advisor currently reports it disabled.
 - [ ] Verify owner login manually. The existing Auth user has a password hash but has never successfully signed in; do not reset or replace the password without the owner's request.
+- [x] Added and applied migration `20261217214719_add_missing_foreign_key_indexes.sql` to create the six missing FK indexes reported by the advisor; verified all six indexes exist and the unindexed-FK lint cleared.
 - [ ] Continue API route contract, media compression, synthetic role-isolation and full acceptance testing.
+
+
+## Database performance follow-up (2026-12-18)
+
+- [x] Applied migration `20261217214719_add_missing_foreign_key_indexes` and committed the matching file at `supabase/migrations/20261217214719_add_missing_foreign_key_indexes.sql`.
+- [x] Verified six new indexes: academy_settings.updated_by; account_activation_tokens.created_by and user_id; blog_posts.course_id; testimonials.batch_id and course_id.
+- [x] Re-ran the performance advisor: the missing-FK-index lint is cleared. Remaining 104 unused-index notices are informational on a database with almost no workload; do not drop indexes until real usage data exists.
+- [x] Re-verified 48/48 public tables have RLS enabled.
