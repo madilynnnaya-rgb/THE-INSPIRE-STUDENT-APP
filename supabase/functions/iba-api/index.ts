@@ -1652,16 +1652,101 @@ Deno.serve(async (req: Request) => {
       if(path==="/api/student/fees"&&method==="GET") return json(await studentFees(c),200,origin);
       if(path==="/api/student/attendance"&&method==="GET") return json(await studentAttendance(c),200,origin);
       if(path==="/api/student/typing-course"&&method==="GET") {
-        const {data:rounds}=await admin.from("typing_course_rounds").select("*").order("round_number");
-        const {data:attempts}=await admin.from("typing_course_attempts").select("*").eq("student_id",c.user.id).order("created_at",{ascending:false});
-        const completed=(attempts??[]).filter((a:any)=>a.passed).map((a:any)=>Number(rounds?.find((r:any)=>r.id===a.round_id)?.round_number)).filter(Boolean);
+        const [roundsRes,attemptsRes]=await Promise.all([
+          admin.from("typing_course_rounds").select("*").order("round_number"),
+          admin.from("typing_course_attempts").select("*").eq("student_id",c.user.id).order("created_at",{ascending:false}),
+        ]);
+        const rounds=roundsRes.data??[];
+        const attempts=attemptsRes.data??[];
+        const completed=attempts.filter((x:any)=>x.passed).map((x:any)=>Number(rounds.find((r:any)=>r.id===x.round_id)?.round_number)).filter(Boolean);
         const result=[];
         for(let n=1;n<=10;n++) {
-          const round=(rounds??[]).find((r:any)=>r.round_number===n);
+          const round=rounds.find((r:any)=>r.round_number===n);
           const {data:questions}=round?await admin.from("typing_course_questions").select("id,question_number,question_type,prompt_en,prompt_ur,options_json,points").eq("round_id",round.id).eq("is_active",true).order("question_number"):{data:[]};
-          result.push({roundNumber:n,title:round?.title_en??`Round ${n}`,completed:completed.includes(n),unlocked:n===1||completed.includes(n-1),tasks:(questions??[]).map((q:any)=>({id:q.id,type:q.question_type,prompt:q.prompt_en,promptUr:q.prompt_ur,options:q.options_json,points:q.points}))});
+          result.push({
+            roundNumber:n,title:round?.title_en??`Round ${n}`,language:"en",
+            questionCount:(questions??[]).length,completed:completed.includes(n),
+            unlocked:n===1||completed.includes(n-1),
+            tasks:(questions??[]).map((q:any)=>({
+              id:q.id,taskNumber:q.question_number,
+              type:q.question_type==="mcq"?"mcq":q.question_type==="typing_drill"?"typing_drill":q.question_type==="long_typed"?"long_typed":"short_typed",
+              prompt:q.prompt_en,promptUr:q.prompt_ur??"",options:Array.isArray(q.options_json)?q.options_json:(q.options_json?.options??[]),
+              drillText:q.options_json?.drillText??q.options_json?.drill_text??"",
+            })),
+          });
         }
-        return json({rounds:result,completedRounds:completed},200,origin);
+        return json({student:await enrichStudent(c.profile),rounds:result,completedRounds:completed},200,origin);
+      }
+      if(path==="/api/student/typing-course/complete"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const roundNumber=Number(body.roundNumber);
+        if(!Number.isInteger(roundNumber)||roundNumber<1||roundNumber>10) return fail("Choose a valid course round.",400,origin);
+        const {data:round}=await admin.from("typing_course_rounds").select("*").eq("round_number",roundNumber).eq("is_active",true).maybeSingle();
+        if(!round) return fail("This course round is not available yet. Ask an academy admin to publish its questions.",404,origin);
+        if(roundNumber>1) {
+          const {data:previous}=await admin.from("typing_course_rounds").select("id").eq("round_number",roundNumber-1).maybeSingle();
+          if(!previous) return fail("The previous round is not configured.",409,origin);
+          const {data:passed}=await admin.from("typing_course_attempts").select("id").eq("student_id",c.user.id).eq("round_id",previous.id).eq("passed",true).limit(1).maybeSingle();
+          if(!passed) return fail("Pass the previous round before attempting this one.",403,origin);
+        }
+        const {data:questions,error:questionError}=await admin.from("typing_course_questions").select("id,question_number,question_type,points").eq("round_id",round.id).eq("is_active",true).order("question_number");
+        if(questionError) throw questionError;
+        if((questions??[]).length!==10) return fail("Each course round must contain exactly 10 active questions before students can submit it.",409,origin);
+        const submitted=Array.isArray(body.responses)?body.responses:[];
+        if(submitted.length!==10) return fail("Answer all 10 questions before submitting the round.",400,origin);
+        const responseMap=new Map<string,any>();
+        for(const response of submitted) {
+          const id=String(response.taskId??"");
+          if(!id||responseMap.has(id)) return fail("The submitted answer list is invalid.",400,origin);
+          if(String(response.answerText??"").length>10000) return fail("A typed answer is too long.",400,origin);
+          responseMap.set(id,response);
+        }
+        const questionIds=(questions??[]).map((q:any)=>q.id);
+        if(questionIds.some((id:string)=>!responseMap.has(id))||[...responseMap.keys()].some((id:string)=>!questionIds.includes(id))) return fail("Answers do not match the published questions for this round.",400,origin);
+        const {data:keys,error:keyError}=await admin.from("typing_course_answer_keys").select("question_id,answer_key_json").in("question_id",questionIds);
+        if(keyError) throw keyError;
+        const keyMap=new Map((keys??[]).map((x:any)=>[x.question_id,x.answer_key_json??{}]));
+        if(keyMap.size!==10) return fail("The answer key for this round is incomplete. Contact the academy admin.",409,origin);
+        const normalize=(value:any)=>String(value??"").normalize("NFKC").toLocaleLowerCase().replace(/\\s+/g," ").trim();
+        let totalPoints=0,earnedPoints=0;
+        const graded=[];
+        for(const q of questions??[]) {
+          const response=responseMap.get(q.id);
+          const key:any=keyMap.get(q.id)??{};
+          const points=Math.max(0,Number(q.points??0));
+          totalPoints+=points;
+          let correct=false;
+          if(q.question_type==="mcq") {
+            const expected=Number(key.correctIndex??key.correct_index??key.answerIndex??key.correctOptionIndex);
+            correct=Number.isInteger(expected)&&Number(response.selectedIndex)===expected;
+          } else {
+            const answer=normalize(response.answerText);
+            const acceptedRaw=key.acceptedAnswers??key.accepted_answers??key.correctAnswers??key.correct_answers??[key.correctAnswer??key.correct_answer??key.answer??key.expectedText??key.expected_text].filter(Boolean);
+            const accepted=Array.isArray(acceptedRaw)?acceptedRaw.map(normalize):[normalize(acceptedRaw)];
+            const keywords=Array.isArray(key.keywords)?key.keywords.map(normalize).filter(Boolean):[];
+            correct=!!answer&&(accepted.includes(answer)||(keywords.length>0&&keywords.every((word:string)=>answer.includes(word))));
+          }
+          if(correct) earnedPoints+=points;
+          graded.push({attempt_id:"",question_id:q.id,response_json:{selectedIndex:response.selectedIndex??null,answerText:String(response.answerText??"")},awarded_points:correct?points:0,is_correct:correct,graded_at:new Date().toISOString()});
+        }
+        if(totalPoints<=0) return fail("Round questions must have positive total points.",409,origin);
+        const scorePct=Number(((earnedPoints/totalPoints)*100).toFixed(2));
+        const passed=scorePct>=Number(round.pass_percent??70);
+        const now=new Date().toISOString();
+        const attemptId=crypto.randomUUID();
+        const {error:attemptError}=await admin.from("typing_course_attempts").insert({
+          id:attemptId,student_id:c.user.id,round_id:round.id,started_at:now,submitted_at:now,
+          score_percent:scorePct,status:"submitted",passed,integrity_flags:[],
+        });
+        if(attemptError) throw attemptError;
+        const rows=graded.map((x:any)=>({...x,attempt_id:attemptId}));
+        const {error:responsesError}=await admin.from("typing_course_responses").insert(rows);
+        if(responsesError) {
+          await admin.from("typing_course_attempts").update({status:"invalidated",passed:false,integrity_flags:["response_persistence_failed"]}).eq("id",attemptId);
+          throw responsesError;
+        }
+        await logAudit(c,"typing_course.round_submitted","typing_course_attempts",attemptId,c.profile.assigned_batch_id,null,{roundNumber,scorePct,passed});
+        return json({attemptId,roundNumber,scorePct,passed,passPercent:Number(round.pass_percent??70)},201,origin);
       }
       if(path==="/api/student/diary"&&method==="POST") {
         const body=await req.json().catch(()=>({}));

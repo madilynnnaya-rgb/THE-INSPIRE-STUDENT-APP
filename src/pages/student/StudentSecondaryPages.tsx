@@ -27,7 +27,7 @@ async function downloadProtectedPdf(url: string, filename: string, token: string
 interface CatARoundTask {
   id: string;
   taskNumber: number;
-  type: 'typing_drill' | 'mcq' | 'short_typed';
+  type: 'typing_drill' | 'mcq' | 'short_typed' | 'long_typed';
   prompt: string;
   options?: string[];
   drillText?: string;
@@ -102,8 +102,6 @@ export const StudentTypingCoursePage: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({
           roundNumber,
-          wpm: 38,
-          accuracyPct: 94,
           responses: payloadResponses,
         }),
       });
@@ -301,6 +299,29 @@ export const StudentTypingCoursePage: React.FC = () => {
                   placeholder={t('Enter exact answer...')}
                   className="min-h-10 rounded-DEFAULT border border-border px-3 text-body-md"
                 />
+              )}
+
+              {(currentTask.type === 'long_typed' || currentTask.type === 'typing_drill') && (
+                <div className="flex flex-col gap-2">
+                  {currentTask.drillText && (
+                    <div className="rounded-DEFAULT border border-border bg-surface-subtle p-3 text-body-md whitespace-pre-wrap" dir={currentRoundObj.language === 'ur' ? 'rtl' : 'ltr'}>
+                      {currentTask.drillText}
+                    </div>
+                  )}
+                  <textarea
+                    rows={currentTask.type === 'typing_drill' ? 5 : 4}
+                    value={responses[currentTask.id]?.answerText ?? ''}
+                    onChange={(e) =>
+                      setResponses((prev) => ({
+                        ...prev,
+                        [currentTask.id]: { answerText: e.target.value },
+                      }))
+                    }
+                    placeholder={t('Type your answer here...')}
+                    dir={currentRoundObj.language === 'ur' ? 'rtl' : 'ltr'}
+                    className="w-full rounded-DEFAULT border border-border p-3 text-body-md"
+                  />
+                </div>
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
