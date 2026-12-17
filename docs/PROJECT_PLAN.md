@@ -21,7 +21,7 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 
 - [x] GitHub repository exists and main is the production branch.
 - [x] Cloudflare Pages is connected to this repository and main.
-- [x] Cloudflare reports the latest Pages build and deploy stages as successful for the inspected commit.
+- [x] Cloudflare's initial application commit build and deploy stages succeeded; later documentation pushes triggered a newer deployment that was still queued during the last check.
 - [x] Supabase project is ACTIVE_HEALTHY.
 - [x] Existing academy schema migration file is present in GitHub at supabase/migrations/0001_initial_schema.sql.
 - [x] React + TypeScript + Vite frontend and PWA plugin configuration are present.
@@ -37,7 +37,7 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 - [ ] worker/index.ts is only a partial API gateway: most /api/* routes return HTTP 501 and private-media GET checks only for a Bearer header, not a verified Supabase user/role.
 - [ ] Cloudflare Pages reports uses_functions: false; no Pages Functions are currently deployed.
 - [ ] Cloudflare Pages production and preview environment-variable maps are empty.
-- [ ] Cloudflare account currently has no R2 buckets.
+- [ ] R2 buckets exist but are not yet bound to a production Worker/API.
 - [ ] No standalone Cloudflare Worker scripts were listed during the audit.
 - [ ] Root wrangler.jsonc is empty (0 bytes), so no Worker entry point, static-assets binding, or R2 bindings are configured.
 - [ ] No npm lockfile was found in the repository tree; create and commit a reproducible package-lock.json.
@@ -48,7 +48,7 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 ### A. Repository and deployment foundation
 
 - [ ] Read and reconcile all six project documents against the actual source code.
-- [ ] Add docs/PROJECT_WORKING_RULES.md, docs/NEW_CHAT_HANDOFF.md, and PROJECT_ROADMAP.md.
+- [x] Add docs/PROJECT_WORKING_RULES.md, docs/NEW_CHAT_HANDOFF.md, and PROJECT_ROADMAP.md.
 - [ ] Confirm package manager / Node version; create and commit package-lock.json.
 - [ ] Configure a real Cloudflare deployment entry point and SPA asset fallback without breaking the existing UI.
 - [ ] Keep all secrets out of GitHub and browser bundles.
@@ -70,7 +70,7 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 
 ### C. Cloudflare R2 and media
 
-- [ ] Create separate private and public R2 buckets.
+- [x] Create separate private and public R2 buckets (inspire-academy-private and inspire-academy-public; APAC location hint).
 - [ ] Configure CORS/lifecycle only as required by the verified application flows.
 - [ ] Bind R2 buckets to the production Worker/API.
 - [ ] Implement upload/download/delete authorization using a verified Supabase JWT and server-side role/batch scope.
@@ -117,5 +117,5 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 1. Review the complete migration and correct RLS/function security before any schema deployment.
 2. Inspect and document all existing API routes and their data dependencies.
 3. Establish the production Cloudflare API/runtime architecture; the current Pages deployment is static-only.
-4. Create the two R2 buckets and wire them only after the production Worker/API design is settled.
+4. Bind the two existing R2 buckets only after the production Worker/API design is settled.
 5. Implement and verify the Supabase-backed production data layer.
