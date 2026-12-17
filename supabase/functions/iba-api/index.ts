@@ -820,25 +820,88 @@ async function createDailyTest(ctx: Ctx, body: any) {
   return {testId:test.id,dateStr:date,questionCount:questions.length,answerReleaseAt:releaseAt};
 }
 async function adminDashboard(ctx: Ctx) {
-  const scope = ctx.profile.role==="super_admin" ? null : ctx.profile.assigned_batch_id;
-  let studentsQ=admin.from("profiles").select("id,assigned_batch_id,account_status").eq("role","student");
-  if(scope) studentsQ=studentsQ.eq("assigned_batch_id",scope);
-  const [students, attendance, inquiries, tests, announcements] = await Promise.all([
-    studentsQ,
-    admin.from("attendance_records").select("status,student_id,batch_id,instructional_date").order("instructional_date",{ascending:false}).limit(500),
-    admin.from("inquiries").select("id,status,created_at,full_name,phone,preferred_batch_id").order("created_at",{ascending:false}).limit(20),
-    admin.from("daily_tests").select("id,status,scheduled_for_date,batch_id").order("scheduled_for_date",{ascending:false}).limit(20),
-    admin.from("announcements").select("id,status,created_at,batch_id").order("created_at",{ascending:false}).limit(10),
+  const today=pktParts();
+  const scopeId=ctx.profile.role==="super_admin"?null:ctx.profile.assigned_batch_id;
+  let profilesQ=admin.from("profiles").select("id,assigned_batch_id,account_status").eq("role","student");
+  if(scopeId) profilesQ=profilesQ.eq("assigned_batch_id",scopeId);
+  const [profilesRes,attendanceRes,inquiriesRes,testsRes,diariesRes,holidaysRes,auditRes,batchesRes,settingsRes]=await Promise.all([
+    profilesQ,
+    admin.from("attendance_records").select("status,batch_id,student_id").eq("instructional_date",today.dateStr),
+    admin.from("inquiries").select("id,status,preferred_batch_id").eq("status","new"),
+    admin.from("daily_tests").select("id,status,batch_id").eq("scheduled_for_date",today.dateStr),
+    admin.from("daily_diary_entries").select("id,student_id").eq("instructional_date",today.dateStr),
+    admin.from("academy_holidays").select("holiday_date").eq("is_active",true).gte("holiday_date",today.dateStr).order("holiday_date"),
+    admin.from("admin_audit_logs").select("*").order("server_timestamp",{ascending:false}).limit(30),
+    admin.from("batches").select("*").order("sort_order"),
+    admin.from("academy_settings").select("setting_value").eq("setting_key","schedule_mode").maybeSingle(),
   ]);
-  const studentRows=students.data??[];
+  const students=profilesRes.data??[];
+  const studentIds=students.map((x:any)=>x.id);
+  const batchRows=(batchesRes.data??[]).filter((b:any)=>!scopeId||b.id===scopeId);
+  const attendance=(attendanceRes.data??[]).filter((x:any)=>!scopeId||x.batch_id===scopeId);
+  const inquiries=(inquiriesRes.data??[]).filter((x:any)=>!scopeId||x.preferred_batch_id===scopeId);
+  const tests=(testsRes.data??[]).filter((x:any)=>!scopeId||x.batch_id===scopeId);
+  const diaries=(diariesRes.data??[]).filter((x:any)=>studentIds.includes(x.student_id));
+  const eligible=attendance.filter((x:any)=>["present","late","absent"].includes(x.status));
+  const present=eligible.filter((x:any)=>["present","late"].includes(x.status)).length;
+  const planRows=studentIds.length?await admin.from("fee_plans").select("id,student_id").in("student_id",studentIds):{data:[]};
+  const planIds=(planRows.data??[]).map((x:any)=>x.id);
+  const installments=planIds.length?await admin.from("fee_installments").select("fee_plan_id,amount_due,due_date,status").in("fee_plan_id",planIds).lt("due_date",today.dateStr).in("status",["pending","partial","overdue"]):{data:[]};
+  const planStudent=new Map((planRows.data??[]).map((x:any)=>[x.id,x.student_id]));
+  const overdueAmount=(installments.data??[]).reduce((n:number,x:any)=>n+Number(x.amount_due??0),0);
+  const overdueStudents=new Set((installments.data??[]).map((x:any)=>planStudent.get(x.fee_plan_id)).filter(Boolean));
+  const holidaySet=new Set((holidaysRes.data??[]).map((x:any)=>x.holiday_date));
+  const isWeekend=today.weekday===0||today.weekday===6;
+  const fmtTime=(value:number)=>{
+    const h=Math.floor(value/60),m=value%60;
+    return `${h%12||12}:${String(m).padStart(2,"0")} ${h>=12?"PM":"AM"}`;
+  };
+  const batchCards=batchRows.map((b:any)=>{
+    const start=minutes(b.start_time),end=minutes(b.end_time);
+    let currentBlock="upcoming";
+    if(isWeekend) currentBlock="weekend_off";
+    else if(holidaySet.has(today.dateStr)) currentBlock="holiday";
+    else if(today.minutesOfDay<start) currentBlock="upcoming";
+    else if(today.minutesOfDay>=end) currentBlock="completed";
+    else if(today.minutesOfDay<start+20) currentBlock="typing_practice";
+    else if(today.minutesOfDay<start+45) currentBlock=b.sort_order===4?"maghrib_prayer":"revision";
+    else if(today.minutesOfDay<start+70) currentBlock="daily_test";
+    else if(today.minutesOfDay<start+105) currentBlock="live_lecture";
+    else currentBlock="daily_diary";
+    const gender=b.group_label==="girls"?"Girls":"Boys";
+    const active=b.is_active&&["typing_practice","revision","maghrib_prayer","daily_test","live_lecture","daily_diary"].includes(currentBlock);
+    return {
+      id:uiBatchId(b.sort_order),code:`B${b.sort_order}`,label:`Batch ${b.sort_order} — ${gender}`,gender,
+      startMin:start,endMin:end,timeRangeLabel:`${fmtTime(start)}–${fmtTime(end)}`,
+      block2Type:b.sort_order===4?"MAGHRIB":"REVISION",
+      block2Label:b.sort_order===4?"2. Maghrib Prayer":"2. Revision",
+      enrolledCount:students.filter((x:any)=>x.assigned_batch_id===b.id).length,
+      isBatchActive:active,currentBlock,
+    };
+  });
+  const auditLogs=[];
+  for(const item of (auditRes.data??[]).filter((x:any)=>!scopeId||x.batch_id===scopeId).slice(0,12)) {
+    const [actor,batch]=await Promise.all([
+      item.actor_id?admin.from("profiles").select("full_name").eq("id",item.actor_id).maybeSingle():{data:null},
+      item.batch_id?admin.from("batches").select("sort_order").eq("id",item.batch_id).maybeSingle():{data:null},
+    ]);
+    auditLogs.push({
+      id:item.id,timestampPkt:new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",dateStyle:"short",timeStyle:"short"}).format(new Date(item.server_timestamp)),
+      actorName:actor.data?.full_name??"System",batchScope:batch.data?uiBatchId(batch.data.sort_order):"All",
+      action:item.action_type,details:`${item.entity_table??""} ${item.entity_id??""} ${item.reason??""}`.trim(),
+    });
+  }
   return {
-    totalStudents:studentRows.length,
-    activeStudents:studentRows.filter((s:any)=>s.account_status==="active").length,
-    attendanceToday:(attendance.data??[]).filter((a:any)=>a.instructional_date===pktParts().dateStr&&(!scope||a.batch_id===scope)).length,
-    newInquiries:(inquiries.data??[]).filter((i:any)=>i.status==="new"&&(!scope||i.preferred_batch_id===scope)).length,
-    recentInquiries:(inquiries.data??[]).filter((i:any)=>!scope||i.preferred_batch_id===scope),
-    tests: (tests.data??[]).filter((t:any)=>!scope||t.batch_id===scope),
-    announcements:(announcements.data??[]).filter((a:any)=>!scope||a.batch_id===scope),
+    pkt:today,scheduleMode:settingsRes.data?.setting_value?.mode??"live_pkt",
+    scope:scopeId?uiBatchId(batchRows[0]?.sort_order??1):"All Batches",
+    kpis:{
+      activeStudents:students.filter((x:any)=>x.account_status==="active").length,
+      inactiveStudents:students.filter((x:any)=>x.account_status!=="active").length,
+      attendancePct:eligible.length?Number(((present/eligible.length)*100).toFixed(1)):0,
+      testsCount:tests.length,diariesCount:diaries.length,
+      overdueAmountPkr:overdueAmount,overdueAccounts:overdueStudents.size,newInquiriesCount:inquiries.length,
+    },
+    batches:batchCards,auditLogs,holidays:(holidaysRes.data??[]).map((x:any)=>x.holiday_date),
   };
 }
 async function adminStudents(ctx: Ctx, url: URL) {
@@ -1877,6 +1940,20 @@ Deno.serve(async (req: Request) => {
 
     if(path.startsWith("/api/admin/")) {
       const guard=requireRole(c,["super_admin","batch_admin"]); if(guard) return json({error:"Administrator account required."},403,origin);
+      if(path==="/api/admin/schedule-mode"&&method==="POST") {
+        if(c.profile.role!=="super_admin") return fail("Only Super Admin can change the schedule preview mode.",403,origin);
+        const body=await req.json().catch(()=>({}));
+        const allowed=["live_pkt","batch1_typing_open","batch1_typing_late","batch1_test_open","batch4_maghrib","post_7pm_keys_released"];
+        const mode=String(body.mode??"");
+        if(!allowed.includes(mode)) return fail("Choose a valid schedule preview mode.",400,origin);
+        const before=await admin.from("academy_settings").select("*").eq("setting_key","schedule_mode").maybeSingle();
+        const {data:after,error}=await admin.from("academy_settings").upsert({
+          setting_key:"schedule_mode",setting_value:{mode},updated_by:c.user.id,updated_at:new Date().toISOString(),
+        }).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"schedule_mode.updated","academy_settings","schedule_mode",null,before.data,after);
+        return json({scheduleMode:mode},200,origin);
+      }
       if(path==="/api/admin/dashboard"&&method==="GET") return json(await adminDashboard(c),200,origin);
       if(path==="/api/admin/students"&&method==="GET") return json(await adminStudents(c,url),200,origin);
       if(path==="/api/admin/students"&&method==="POST") {
