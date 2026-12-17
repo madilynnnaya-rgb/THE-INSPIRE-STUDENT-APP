@@ -398,12 +398,28 @@ async function studentDashboard(ctx: Ctx) {
   };
 }
 async function studentAttendance(ctx: Ctx) {
-  const [records, holidays, batch] = await Promise.all([
-    admin.from("attendance_records").select("*").eq("student_id", ctx.user.id).order("instructional_date", { ascending: false }).limit(120),
-    admin.from("academy_holidays").select("*").eq("is_active", true).order("holiday_date"),
+  const [records,holidays,batch]=await Promise.all([
+    admin.from("attendance_records").select("*").eq("student_id",ctx.user.id).order("instructional_date",{ascending:false}).limit(120),
+    admin.from("academy_holidays").select("holiday_date").eq("is_active",true).order("holiday_date"),
     getBatch(ctx),
   ]);
-  return { student: await enrichStudent(ctx.profile), entries: records.data ?? [], holidays: holidays.data ?? [], batch: batch ? { id: uiBatchId(batch.sort_order), startTime: batch.start_time, endTime: batch.end_time } : null };
+  const statusMap:Record<string,string>={present:"Present",late:"Late",absent:"Absent",leave:"Approved Leave"};
+  const batchConfig=batch?{
+    id:uiBatchId(batch.sort_order),label:`Batch ${batch.sort_order} — ${batch.group_label}`,
+    startMin:minutes(batch.start_time),endMin:minutes(batch.end_time),
+    timeRangeLabel:`${batch.start_time.slice(0,5)}–${batch.end_time.slice(0,5)} PKT`,
+  }:null;
+  const entries=(records.data??[]).map((r:any)=>({
+    id:r.id,dateStr:r.instructional_date,status:statusMap[r.status]??r.status,
+    lateMinutes:r.late_minutes??0,checkInPkt:r.clock_in_at?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.clock_in_at)):undefined,
+    checkOutPkt:r.clock_out_at?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.clock_out_at)):undefined,
+    adminNote:r.admin_note??"",
+  }));
+  const student=await enrichStudent(ctx.profile);
+  student.presentDays=entries.filter((x:any)=>x.status==="Present").length;
+  student.lateDays=entries.filter((x:any)=>x.status==="Late").length;
+  student.leaveDays=entries.filter((x:any)=>x.status==="Approved Leave").length;
+  return {student,batch:batchConfig,records:entries,holidays:(holidays.data??[]).map((h:any)=>h.holiday_date)};
 }
 async function studentFees(ctx: Ctx) {
   const [plans, payments] = await Promise.all([
@@ -444,34 +460,55 @@ async function studentLearning(ctx: Ctx) {
     syllabusItems: syllabus.data ?? [], sources: sources.data ?? [], lectures: lectures.data ?? [], announcements: announcements.data ?? [],
   };
 }
-async function studentTypingPractice(ctx: Ctx) {
-  const batch = await getBatch(ctx);
-  if (!batch) throw new Error("Student has no assigned batch.");
-  const now = pktParts();
-  const [holidays, sessions] = await Promise.all([
-    admin.from("academy_holidays").select("holiday_date").eq("is_active", true),
-    admin.from("typing_sessions").select("*").eq("student_id", ctx.user.id).order("instructional_date", { ascending: false }).limit(40),
+async function getTypingEligibility(ctx: Ctx) {
+  const batch=await getBatch(ctx);
+  if(!batch) throw new Error("Student has no assigned batch.");
+  const now=pktParts();
+  const [holidays,sessions]=await Promise.all([
+    admin.from("academy_holidays").select("holiday_date").eq("is_active",true),
+    admin.from("typing_sessions").select("*").eq("student_id",ctx.user.id).order("instructional_date",{ascending:false}).limit(80),
   ]);
-  const holidayDates = (holidays.data ?? []).map((h: any) => h.holiday_date);
-  const weekend = now.weekday === 0 || now.weekday === 6;
-  const holiday = holidayDates.includes(now.dateStr);
-  const start = minutes(batch.start_time);
-  const end = start + 20;
-  const remaining = Math.max(0, end * 60 - (now.minutesOfDay * 60 + now.seconds));
-  const today = (sessions.data ?? []).find((s: any) => s.instructional_date === now.dateStr);
-  const eligibleDays = Math.max(1, (sessions.data ?? []).filter((s: any) => s.instructional_date <= now.dateStr).length);
-  const language = eligibleDays % 2 === 1 ? "en" : "ur";
-  const canStart = !weekend && !holiday && now.minutesOfDay >= start && now.minutesOfDay < end && remaining >= 12 * 60 && !today;
+  const holidayDates=(holidays.data??[]).map((h:any)=>h.holiday_date);
+  const completed=(sessions.data??[]).filter((s:any)=>s.status==="completed"&&Number(s.active_seconds??0)>=720&&Number(s.disconnect_count??0)<=2&&Number(s.disconnect_total_seconds??0)<=30);
+  const todaySession=(sessions.data??[]).find((s:any)=>s.instructional_date===now.dateStr)??null;
+  const language=completed.length%2===0?"en":"ur";
+  const weekend=now.weekday===0||now.weekday===6;
+  const holiday=holidayDates.includes(now.dateStr);
+  const slotStart=minutes(batch.start_time);
+  const slotEnd=slotStart+20;
+  const nowSec=now.minutesOfDay*60+now.seconds;
+  const remaining=Math.max(0,slotEnd*60-nowSec);
+  let status="ACTIVE_ELIGIBLE",reason="Typing window open. Complete at least 12 active minutes.",canStart=true;
+  if(todaySession?.status==="completed"){status="COMPLETED_TODAY";reason="Today's typing session is already completed.";canStart=false;}
+  else if(weekend||holiday){status="LOCKED_HOLIDAY";reason="Academy is closed today (Saturday/Sunday or declared holiday).";canStart=false;}
+  else if(nowSec<slotStart*60){status="LOCKED_NOT_OPEN";reason=`Typing slot opens at ${batch.start_time.slice(0,5)} PKT.`;canStart=false;}
+  else if(nowSec>=slotEnd*60){status="LOCKED_WINDOW_CLOSED";reason="Today's 20-minute typing slot has ended.";canStart=false;}
+  else if(remaining<720){status="LOCKED_LATE_ARRIVAL";reason="Less than 12 minutes remain. Today's typing session is locked.";canStart=false;}
+  else if(todaySession?.status==="in_progress"){status="ACTIVE_ELIGIBLE";reason="An active typing session already exists.";canStart=false;}
   return {
-    student: await enrichStudent(ctx.profile),
-    dateStr: now.dateStr,
-    status: weekend || holiday ? "NOT_INSTRUCTIONAL_DAY" : today ? "COMPLETED" : now.minutesOfDay < start ? "NOT_STARTED" : remaining < 12*60 ? "LOCKED_LATE_ARRIVAL" : canStart ? "ACTIVE_ELIGIBLE" : "WINDOW_CLOSED",
-    language, remainingSlotSeconds: remaining, requiredActiveSeconds: 12*60, canStartActiveSession: canStart,
-    reason: canStart ? "Typing window open. Complete at least 12 active minutes." : "Typing practice is unavailable at this time.",
-    passage: language === "en" ? englishPassage : urduPassage,
-    session: today ?? null,
-    history: sessions.data ?? [],
+    pkt:now,
+    eligibility:{status,language,remainingSlotSeconds:remaining,requiredActiveSeconds:720,canStartActiveSession:canStart,reason},
+    batch,
+    sessions:sessions.data??[],
+    completedTodayTyping:todaySession?.status==="completed"?{
+      id:todaySession.id,dateStr:todaySession.instructional_date,language:todaySession.language,
+      activeSeconds:todaySession.active_seconds,wpm:Number(todaySession.official_wpm??0),
+      accuracyPct:Number(todaySession.official_accuracy??0),disconnectCount:todaySession.disconnect_count,
+      disconnectTotalSeconds:todaySession.disconnect_total_seconds,
+      qualified:Number(todaySession.active_seconds??0)>=720&&Number(todaySession.disconnect_count??0)<=2&&Number(todaySession.disconnect_total_seconds??0)<=30,
+    }:null,
+    activeSession:todaySession?.status==="in_progress"?todaySession:null,
   };
+}
+async function studentTypingPractice(ctx: Ctx) {
+  const eligibility=await getTypingEligibility(ctx);
+  const history=(eligibility.sessions??[]).map((s:any)=>({
+    id:s.id,dateStr:s.instructional_date,language:s.language,activeSeconds:s.active_seconds??0,
+    wpm:Number(s.official_wpm??0),accuracyPct:Number(s.official_accuracy??0),
+    disconnectCount:s.disconnect_count??0,disconnectTotalSeconds:s.disconnect_total_seconds??0,
+    qualified:s.status==="completed"&&Number(s.active_seconds??0)>=720&&Number(s.disconnect_count??0)<=2&&Number(s.disconnect_total_seconds??0)<=30,
+  }));
+  return {pkt:eligibility.pkt,eligibility:eligibility.eligibility,passage:eligibility.eligibility.language==="en"?englishPassage:urduPassage,completedTodayTyping:eligibility.completedTodayTyping,activeSession:eligibility.activeSession?{id:eligibility.activeSession.id}:null,history};
 }
 async function studentClass(ctx: Ctx) {
   const batch = await getBatch(ctx);
