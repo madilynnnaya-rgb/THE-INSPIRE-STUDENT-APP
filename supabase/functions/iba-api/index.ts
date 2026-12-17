@@ -771,18 +771,46 @@ async function adminDashboard(ctx: Ctx) {
 }
 async function adminStudents(ctx: Ctx, url: URL) {
   const profiles=await getStudentRows(ctx,{batchId:url.searchParams.get("batchId")??"",search:url.searchParams.get("search")??""});
-  const students=[];
-  for(const p of profiles) students.push(await enrichStudent(p));
-  let batchAdminsQ=admin.from("profiles").select("id,full_name,phone,assigned_batch_id,account_status,created_at").eq("role","batch_admin");
+  const students=await Promise.all(profiles.map(enrichStudent));
+  let batchAdminsQ=admin.from("profiles").select("*").eq("role","batch_admin");
   if(ctx.profile.role==="batch_admin") batchAdminsQ=batchAdminsQ.eq("assigned_batch_id",ctx.profile.assigned_batch_id);
   const [batchAdmins,inquiries,audit]=await Promise.all([
-    batchAdminsQ,
-    admin.from("inquiries").select("*").order("created_at",{ascending:false}).limit(100),
+    batchAdminsQ,admin.from("inquiries").select("*").order("created_at",{ascending:false}).limit(100),
     admin.from("admin_audit_logs").select("*").order("server_timestamp",{ascending:false}).limit(100),
   ]);
   const scopedInquiries=(inquiries.data??[]).filter((i:any)=>ctx.profile.role==="super_admin"||i.preferred_batch_id===ctx.profile.assigned_batch_id);
-  const scopedAudit=(audit.data??[]).filter((a:any)=>ctx.profile.role==="super_admin"||a.batch_id===ctx.profile.assigned_batch_id);
-  return {students,batchAdmins:batchAdmins.data??[],inquiries:scopedInquiries,auditLogs:scopedAudit};
+  const mappedInquiries=[];
+  for(const i of scopedInquiries) {
+    const [batch,course,module]=await Promise.all([
+      i.preferred_batch_id?admin.from("batches").select("sort_order").eq("id",i.preferred_batch_id).maybeSingle():Promise.resolve({data:null}),
+      i.course_id?admin.from("courses").select("slug").eq("id",i.course_id).maybeSingle():Promise.resolve({data:null}),
+      i.module_id?admin.from("course_modules").select("name_en").eq("id",i.module_id).maybeSingle():Promise.resolve({data:null}),
+    ]);
+    const statusMap:Record<string,string>={new:"New",contacted:"Contacted",converted:"Converted",closed:"Closed",spam:"Spam"};
+    mappedInquiries.push({id:i.id,fullName:i.full_name,phone:i.phone,preferredBatch:batch.data?uiBatchId(batch.data.sort_order):"BATCH_1",courseInterest:course.data?courseId(course.data.slug):"",msOfficeModule:module.data?.name_en??undefined,message:i.message??"",status:statusMap[i.status]??"New",internalNotes:i.internal_notes??"",createdAt:i.created_at});
+  }
+  const mappedAdmins=[];
+  for(const p of batchAdmins.data??[]) {
+    const [authUser,batch]=await Promise.all([
+      admin.auth.admin.getUserById(p.id),
+      p.assigned_batch_id?admin.from("batches").select("sort_order").eq("id",p.assigned_batch_id).maybeSingle():Promise.resolve({data:null}),
+    ]);
+    const email=authUser.data?.user?.email??"";
+    mappedAdmins.push({id:p.id,username:email.split("@")[0],fullName:p.full_name,email,batchScope:batch.data?uiBatchId(batch.data.sort_order):null,status:p.account_status});
+  }
+  const mappedAudit=[];
+  for(const a of (audit.data??[]).filter((x:any)=>ctx.profile.role==="super_admin"||x.batch_id===ctx.profile.assigned_batch_id)) {
+    const [actor,batch]=await Promise.all([
+      a.actor_id?admin.from("profiles").select("full_name").eq("id",a.actor_id).maybeSingle():Promise.resolve({data:null}),
+      a.batch_id?admin.from("batches").select("sort_order").eq("id",a.batch_id).maybeSingle():Promise.resolve({data:null}),
+    ]);
+    mappedAudit.push({
+      id:a.id,timestampPkt:new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",dateStyle:"short",timeStyle:"short"}).format(new Date(a.server_timestamp)),
+      actorName:actor.data?.full_name??"System",actorRole:a.actor_role,batchScope:batch.data?uiBatchId(batch.data.sort_order):"All",
+      action:a.action_type,details:`${a.entity_table??""} ${a.entity_id??""} ${a.reason??""}`.trim(),
+    });
+  }
+  return {students,batchAdmins:mappedAdmins,inquiries:mappedInquiries,auditLogs:mappedAudit};
 }
 async function adminAttendance(ctx: Ctx, url: URL) {
   const batchArg=url.searchParams.get("batchId")??(ctx.profile.role==="batch_admin"?"BATCH_1":"BATCH_1");
