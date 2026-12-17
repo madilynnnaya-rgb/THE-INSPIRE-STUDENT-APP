@@ -566,7 +566,7 @@ async function studentDailyTest(ctx: Ctx) {
   if(attemptError) throw attemptError;
   const keysReleased=new Date(test.answer_release_at).getTime()<=Date.now();
   let questions:any[]=[];
-  const canShowQuestions=Boolean(attempt&&attempt.status==="in_progress")||keysReleased;
+  const canShowQuestions=Boolean(attempt)||keysReleased;
   if(canShowQuestions) {
     const {data:questionRows,error:qError}=await admin.from("daily_test_questions").select("*").eq("daily_test_id",test.id).order("question_number");
     if(qError) throw qError;
