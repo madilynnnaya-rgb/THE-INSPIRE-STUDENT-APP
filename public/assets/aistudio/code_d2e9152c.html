@@ -1,0 +1,494 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Attendance &amp; Batch Management — The Inspire Business Academy Sadiqabad</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'navy': '#14233B',
+        'on-navy': '#FFFFFF',
+        'primary': '#2D63D8',
+        'on-primary': '#FFFFFF',
+        'primary-soft': '#EEF0FF',
+        'on-primary-soft': '#14233B',
+        'warm-gold': '#F2B544',
+        'on-warm-gold': '#14233B',
+        'warm-gold-soft': '#FFEED9',
+        'on-warm-gold-soft': '#422C00',
+        'background': '#F6F8FC',
+        'on-background': '#172033',
+        'surface': '#FFFFFF',
+        'on-surface': '#172033',
+        'surface-subtle': '#F0F4FA',
+        'on-surface-subtle': '#172033',
+        'muted': '#5B677D',
+        'border': '#E3E9F2',
+        'success': '#18865D',
+        'on-success': '#FFFFFF',
+        'success-soft': '#E7F5EF',
+        'on-success-soft': '#0E5238',
+        'warning': '#B7791F',
+        'on-warning': '#121F35',
+        'warning-soft': '#FEF5E7',
+        'on-warning-soft': '#6E470B',
+        'danger': '#C23D4B',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FDECEF',
+        'on-danger-soft': '#7A1C26',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'urdu': ['"Noto Nastaliq Urdu"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'urdu-body': ['16px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
+        'urdu-heading': ['22px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<style data-iba-urdu-css="true">
+  .font-urdu, .font-urdu body, .font-urdu input, .font-urdu textarea, .font-urdu select, .font-urdu button {
+    font-family: 'Noto Nastaliq Urdu', 'Inter', serif;
+  }
+  .font-urdu p, .font-urdu span, .font-urdu a, .font-urdu li, .font-urdu td, .font-urdu th, .font-urdu label, .font-urdu h1, .font-urdu h2, .font-urdu h3, .font-urdu h4 {
+    line-height: 2 !important;
+  }
+  .font-urdu .font-mono {
+    font-family: 'Red Hat Mono', monospace !important;
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    line-height: 1.4 !important;
+  }
+  .font-urdu .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    line-height: 1 !important;
+  }
+</style>
+</head>
+<body class="min-h-[1024px] bg-background text-on-background font-body antialiased flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared Admin Panel Sidebar -->
+  <aside class="hidden lg:flex w-64 shrink-0 bg-navy text-on-navy min-h-[1024px] flex-col justify-between p-gutter-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <div class="flex items-center gap-gutter-sm px-2 py-1">
+        <div class="w-9 h-9 rounded-DEFAULT bg-warm-gold text-on-warm-gold flex items-center justify-center font-headline text-label-sm">IBA</div>
+        <div class="flex flex-col">
+          <span class="font-headline text-label-lg leading-tight">Admin Panel</span>
+          <span class="font-body text-label-sm text-on-navy/80">Sadiqabad</span>
+        </div>
+      </div>
+
+      <nav aria-label="Admin navigation" class="flex flex-col gap-1">
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span><span>Dashboard</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">smart_toy</span><span>AI Assistant</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">group</span><span>Students</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-body text-label-lg"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">event_available</span><span>Attendance &amp; Batches</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span><span>Courses &amp; Syllabus</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">quiz</span><span>Assessments</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span><span>Fees &amp; Payments</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">summarize</span><span>Reports &amp; WhatsApp</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span><span>Content &amp; Certificates</span></a>
+      </nav>
+    </div>
+
+    <div class="bg-on-navy/10 rounded-lg p-3 flex flex-col gap-1">
+      <p class="font-headline text-label-sm text-warm-gold">Asia/Karachi (PKT)</p>
+      <p class="font-body text-label-sm text-on-navy/85">Server class-window time is authoritative · Sat–Sun Off</p>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="bg-surface border-b border-border px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <h1 class="font-headline text-headline-sm text-navy" data-i18n="title">Attendance &amp; Batch Management</h1>
+        <span class="bg-success-soft text-on-success-soft px-2.5 py-0.5 rounded-full font-body text-label-sm">Batch 1 Active (10:00–12:00 PKT)</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <input type="date" value="2026-12-17" aria-label="Attendance date" class="min-h-10 rounded-DEFAULT border border-border px-3 text-body-md font-mono">
+        <button type="button" onclick="toggleLanguage()" class="inline-flex items-center gap-1 px-3 min-h-10 rounded-full border border-border bg-surface-subtle text-navy font-body text-label-sm">EN / اردو</button>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-md max-w-[1200px]">
+      <!-- 4 Fixed Batch Tabs -->
+      <div class="bg-surface border border-border rounded-xl p-2 flex flex-wrap gap-2" role="tablist" aria-label="Fixed Academy Batches">
+        <button type="button" role="tab" aria-selected="true" class="px-4 min-h-10 rounded-DEFAULT bg-navy text-on-navy font-body text-label-lg">Batch 1 Girls · 10:00–12:00</button>
+        <button type="button" role="tab" aria-selected="false" class="px-4 min-h-10 rounded-DEFAULT bg-surface-subtle text-navy hover:bg-primary-soft font-body text-label-lg">Batch 2 Boys · 12:00–14:00</button>
+        <button type="button" role="tab" aria-selected="false" class="px-4 min-h-10 rounded-DEFAULT bg-surface-subtle text-navy hover:bg-primary-soft font-body text-label-lg">Batch 3 Girls · 14:00–16:00</button>
+        <button type="button" role="tab" aria-selected="false" class="px-4 min-h-10 rounded-DEFAULT bg-surface-subtle text-navy hover:bg-primary-soft font-body text-label-lg">Batch 4 Boys · 17:00–19:00</button>
+      </div>
+
+      <!-- State Selector & Alerts -->
+      <div class="bg-surface border border-border rounded-lg px-gutter-md py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-label-sm text-muted mr-1">State:</span>
+          <button type="button" onclick="setAttState(&#39;draft&#39;)" class="att-s px-2.5 py-1 rounded-DEFAULT text-label-sm bg-navy text-on-navy" data-s="draft">Draft Roster</button>
+          <button type="button" onclick="setAttState(&#39;recalc&#39;)" class="att-s px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="recalc">Recalculation Preview</button>
+          <button type="button" onclick="setAttState(&#39;saved&#39;)" class="att-s px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="saved">Saved</button>
+          <button type="button" onclick="setAttState(&#39;retro&#39;)" class="att-s px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="retro">Retroactive Warning</button>
+          <button type="button" onclick="setAttState(&#39;holiday&#39;)" class="att-s px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="holiday">Holiday / Weekend</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" class="px-3 min-h-10 rounded-DEFAULT border border-border bg-surface-subtle text-navy text-label-sm font-label">Mark All Present</button>
+          <button type="button" onclick="setAttState(&#39;recalc&#39;)" class="px-4 min-h-10 rounded-DEFAULT bg-primary text-on-primary text-label-lg font-label">Review &amp; Save Attendance</button>
+        </div>
+      </div>
+
+      <!-- State Banners -->
+      <div id="att-saved" hidden class="bg-success-soft border border-success/30 text-on-success-soft rounded-lg p-3 text-body-md">
+        <strong>Saved &amp; Audited:</strong> Attendance for Batch 1 — Girls (Dec 17, 2026) saved. Punctuality and composite scores updated.
+      </div>
+      <div id="att-retro" hidden class="bg-warning-soft border border-warning/30 text-on-warning-soft rounded-lg p-3 text-body-md">
+        <strong>Retroactive Edit Warning:</strong> You are editing attendance for a past date (Dec 15, 2026). Saving will trigger score recalculation and create an immutable audit entry.
+      </div>
+      <div id="att-holiday" hidden class="bg-primary-soft border border-primary/30 text-on-primary-soft rounded-lg p-3 text-body-md">
+        <strong>Academy Closed (Weekend / Holiday):</strong> Sat–Sun and Dec 25 (Quaid-e-Azam Day) are non-class days. Attendance marking is disabled.
+      </div>
+
+      <!-- Recalculation Preview Panel -->
+      <section id="att-recalc" hidden class="bg-surface border-2 border-primary rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-sm text-navy">Score &amp; Rank Recalculation Preview</h2>
+          <span class="bg-warning-soft text-on-warning-soft px-2.5 py-0.5 rounded-full text-label-sm">Confirm Before Applying</span>
+        </div>
+        <p class="text-body-md text-muted">Changing attendance affects punctuality, attendance score, composite rank, and award eligibility:</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-sm bg-surface-subtle p-3 rounded-lg text-body-md">
+          <div><span class="text-muted block text-label-sm">Ayesha Khan</span><strong class="text-navy">Attendance: 96% → 97% · Rank #1</strong></div>
+          <div><span class="text-muted block text-label-sm">Hira Nawaz</span><strong class="text-navy">Late 12m · Punctuality: 91% → 89%</strong></div>
+          <div><span class="text-muted block text-label-sm">Sana Tariq</span><strong class="text-on-warning-soft">Approved Leave · Award Eligible</strong></div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="setAttState(&#39;draft&#39;)" class="px-4 min-h-10 rounded-DEFAULT border border-border text-navy text-label-lg">Back to Roster</button>
+          <button type="button" onclick="setAttState(&#39;saved&#39;)" class="px-4 min-h-10 rounded-DEFAULT bg-primary text-on-primary text-label-lg">Confirm &amp; Apply Changes</button>
+        </div>
+      </section>
+
+      <!-- Main Grid: Daily Roster + Holiday/Audit Sidebar -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+        <!-- Daily Roster (8 cols) -->
+        <section class="lg:col-span-8 bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-label-lg text-navy">Batch 1 — Girls Daily Roster (Dec 17, 2026)</h2>
+            <span class="font-mono text-label-sm text-muted">33 Students</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-border text-label-sm text-muted">
+                  <th class="py-2 pr-3">Student</th>
+                  <th class="py-2 pr-3">Status</th>
+                  <th class="py-2 pr-3">Check-In</th>
+                  <th class="py-2 pr-3">Check-Out</th>
+                  <th class="py-2">Late (min)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border text-body-md">
+                <tr>
+                  <td class="py-3 pr-3">
+                    <p class="font-headline text-label-lg text-navy">Ayesha Khan</p>
+                    <span class="font-mono text-label-sm text-muted">ayesha.sdk.01</span>
+                  </td>
+                  <td class="py-3 pr-3">
+                    <select aria-label="Status for Ayesha Khan" class="min-h-10 rounded-DEFAULT border border-border bg-success-soft text-on-success-soft font-label text-label-sm px-2.5">
+                      <option selected>Present</option>
+                      <option>Absent</option>
+                      <option>Leave</option>
+                    </select>
+                  </td>
+                  <td class="py-3 pr-3"><input type="time" value="10:00" aria-label="Check-in Ayesha" class="min-h-10 rounded-DEFAULT border border-border font-mono text-label-sm px-2"></td>
+                  <td class="py-3 pr-3"><input type="time" value="12:00" aria-label="Check-out Ayesha" class="min-h-10 rounded-DEFAULT border border-border font-mono text-label-sm px-2"></td>
+                  <td class="py-3 font-mono text-on-success-soft">0 min</td>
+                </tr>
+                <tr>
+                  <td class="py-3 pr-3">
+                    <p class="font-headline text-label-lg text-navy">Hira Nawaz</p>
+                    <span class="font-mono text-label-sm text-muted">hira.sdk.04</span>
+                  </td>
+                  <td class="py-3 pr-3">
+                    <select aria-label="Status for Hira Nawaz" class="min-h-10 rounded-DEFAULT border border-border bg-success-soft text-on-success-soft font-label text-label-sm px-2.5">
+                      <option selected>Present</option>
+                      <option>Absent</option>
+                      <option>Leave</option>
+                    </select>
+                  </td>
+                  <td class="py-3 pr-3"><input type="time" value="10:12" aria-label="Check-in Hira" class="min-h-10 rounded-DEFAULT border border-border font-mono text-label-sm px-2"></td>
+                  <td class="py-3 pr-3"><input type="time" value="12:00" aria-label="Check-out Hira" class="min-h-10 rounded-DEFAULT border border-border font-mono text-label-sm px-2"></td>
+                  <td class="py-3 font-mono text-on-warning-soft">12 min</td>
+                </tr>
+                <tr>
+                  <td class="py-3 pr-3">
+                    <p class="font-headline text-label-lg text-navy">Sana Tariq</p>
+                    <span class="font-mono text-label-sm text-muted">sana.sdk.09</span>
+                  </td>
+                  <td class="py-3 pr-3">
+                    <select aria-label="Status for Sana Tariq" class="min-h-10 rounded-DEFAULT border border-border bg-warning-soft text-on-warning-soft font-label text-label-sm px-2.5">
+                      <option>Present</option>
+                      <option>Absent</option>
+                      <option selected>Leave</option>
+                    </select>
+                  </td>
+                  <td class="py-3 pr-3"><input type="time" value aria-label="Check-in Sana" class="min-h-10 rounded-DEFAULT border border-border font-mono text-label-sm px-2"></td>
+                  <td class="py-3 pr-3"><input type="time" value aria-label="Check-out Sana" class="min-h-10 rounded-DEFAULT border border-border font-mono text-label-sm px-2"></td>
+                  <td class="py-3 font-body text-label-sm text-muted">Approved Leave</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Holiday Calendar & Audit Trail (4 cols) -->
+        <div class="lg:col-span-4 flex flex-col gap-gutter-md">
+          <section class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-label-lg text-navy">Holiday Calendar</h2>
+              <button type="button" class="text-label-sm text-primary font-label hover:underline">+ Add Holiday</button>
+            </div>
+            <ul class="divide-y divide-border text-body-md">
+              <li class="py-2 flex justify-between"><span class="text-navy">Sat–Sun Weekly Off</span><span class="font-mono text-label-sm text-muted">Every Week</span></li>
+              <li class="py-2 flex justify-between"><span class="text-navy">Quaid-e-Azam Day</span><span class="font-mono text-label-sm text-muted">25 Dec 2026</span></li>
+            </ul>
+          </section>
+
+          <section class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2">
+            <h2 class="font-headline text-label-lg text-navy">Immutable Attendance Audit</h2>
+            <div class="text-body-md border-b border-border pb-2">
+              <p class="text-navy">Batch 1 marked by Batch Admin</p>
+              <span class="font-mono text-label-sm text-muted">17 Dec 2026 · 10:15 AM PKT</span>
+            </div>
+            <div class="text-body-md">
+              <p class="text-navy">Sana Tariq leave approved</p>
+              <span class="font-mono text-label-sm text-muted">16 Dec 2026 · 04:10 PM PKT</span>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function setAttState(s) {
+      ['saved','retro','holiday','recalc'].forEach(id => {
+        document.getElementById('att-' + id).hidden = (id !== s);
+      });
+      document.querySelectorAll('.att-s').forEach(b => {
+        b.className = b.dataset.s === s
+          ? 'att-s px-2.5 py-1 rounded-DEFAULT text-label-sm bg-navy text-on-navy'
+          : 'att-s px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle';
+      });
+    }
+    let isUrdu = false;
+    function toggleLanguage() {
+      isUrdu = !isUrdu;
+      document.documentElement.dir = isUrdu ? 'rtl' : 'ltr';
+      const el = document.querySelector('[data-i18n="title"]');
+      el.textContent = isUrdu ? 'حاضری اور بیچ مینجمنٹ' : 'Attendance & Batch Management';
+      el.classList.toggle('font-urdu', isUrdu);
+    }
+  </script>
+
+<script data-iba-bilingual="true">
+(function() {
+  const dict = {"AI Assistant": "اے آئی اسسٹنٹ", "Absent": "غیر حاضر", "Admin Panel": "ایڈمن پینل", "Asia/Karachi (PKT)": "ایشیا/کراچی (PKT)", "Assessments": "اسسمنٹس", "Attendance & Batch Management": "حاضری اور بیچ مینجمنٹ", "Attendance & Batches": "حاضری اور بیچز", "Batch 1 Active (10:00–12:00 PKT)": "بیچ 1 فعال (10:00–12:00 PKT)", "Content & Certificates": "مواد اور سرٹیفکیٹس", "Courses & Syllabus": "کورسز اور نصاب", "Dashboard": "ڈیش بورڈ", "Fees & Payments": "فیس اور ادائیگیاں", "Leave": "رخصت", "Present": "حاضر", "Reports & WhatsApp": "رپورٹس اور واٹس ایپ", "Sadiqabad": "صادق آباد", "Server class-window time is authoritative · Sat–Sun Off": "سرور کلاس ونڈو کا وقت حتمی ہے · ہفتہ–اتوار تعطیل", "Students": "طلبہ", "Copied!": "کاپی ہوگیا!", "Verifying role & session...": "کردار اور سیشن کی تصدیق ہو رہی ہے...", "2. Maghrib Prayer": "2. نمازِ مغرب", "2. Revision": "2. دہرائی", "Batch 4 — Boys (5:00 PM – 7:00 PM PKT)": "بیچ 4 — بوائز (شام 5:00 – 7:00 PKT)", "Batch 1 — Girls (10:00 AM – 12:00 PM PKT)": "بیچ 1 — گرلز (صبح 10:00 – دوپہر 12:00 PKT)", "Reserved 25-minute Maghrib prayer break for Batch 4 (Boys).": "بیچ 4 (بوائز) کے لیے 25 منٹ کا نمازِ مغرب کا وقفہ۔", "Guided review of MS Excel formulas before the Daily Test.": "روزانہ ٹیسٹ سے پہلے ایم ایس ایکسل فارمولاز کی رہنمائی میں دہرائی۔", "Super Admin": "سپر ایڈمن", "Batch Admin": "بیچ ایڈمن", "All 4 Batches (Academy-Wide)": "تمام 4 بیچز (پوری اکیڈمی)", "Super Admin · All Batches": "سپر ایڈمن · تمام بیچز", "Batch Admin · Batch 1 Girls Only": "بیچ ایڈمن · صرف بیچ 1 گرلز", "7 student accounts overdue": "7 طلبہ کے اکاؤنٹس واجب الادا ہیں", "2 Batch 1 accounts overdue": "بیچ 1 کے 2 اکاؤنٹس واجب الادا ہیں", "Batch Admin · Batch 1 Girls": "بیچ ایڈمن · بیچ 1 گرلز"};
+  const revDict = {};
+  for (const [en, ur] of Object.entries(dict)) {
+    if (!revDict[ur]) revDict[ur] = en;
+  }
+
+  const origTextMap = new WeakMap();
+  let ibaUrdu = false;
+  let isMutating = false;
+
+  function norm(s) {
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function translateText(str, toUrdu) {
+    const t = norm(str);
+    if (!t) return str;
+    if (toUrdu) {
+      if (dict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + dict[t] + trail;
+      }
+      return str;
+    } else {
+      if (revDict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + revDict[t] + trail;
+      }
+      return str;
+    }
+  }
+
+  function cacheInitialEnglish() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+      if (!origTextMap.has(node)) {
+        origTextMap.set(node, node.nodeValue);
+      }
+    }
+    document.querySelectorAll("option").forEach(opt => {
+      if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+    });
+    document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+      if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+    });
+  }
+
+  function applyBilingualState(isUrdu) {
+    isMutating = true;
+    try {
+      const html = document.documentElement;
+      html.lang = isUrdu ? "ur" : "en";
+      html.dir = isUrdu ? "rtl" : "ltr";
+      document.body.classList.toggle("font-urdu", isUrdu);
+      document.body.classList.toggle("font-body", !isUrdu);
+
+      document.querySelectorAll('.font-mono, input[type="date"], input[type="time"], input[type="tel"], input[type="email"], [data-ltr="true"]').forEach(el => {
+        el.setAttribute("dir", "ltr");
+      });
+
+      document.querySelectorAll(".material-symbols-outlined").forEach(icon => {
+        const t = icon.textContent.trim();
+        if (isUrdu && t === "arrow_forward") icon.textContent = "arrow_back";
+        else if (!isUrdu && t === "arrow_back") icon.textContent = "arrow_forward";
+        else if (isUrdu && t === "chevron_right") icon.textContent = "chevron_left";
+        else if (!isUrdu && t === "chevron_left") icon.textContent = "chevron_right";
+      });
+
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!parent) continue;
+        if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+        const raw = node.nodeValue;
+        if (!raw || !raw.trim()) continue;
+        const t = norm(raw);
+        if (t === "EN / اردو" || t === "IBA") continue;
+
+        if (!origTextMap.has(node)) {
+          origTextMap.set(node, raw);
+        }
+        if (isUrdu) {
+          const base = origTextMap.get(node);
+          const nextVal = dict[norm(base)] ? translateText(base, true) : translateText(raw, true);
+          if (nextVal !== raw) node.nodeValue = nextVal;
+        } else {
+          const orig = origTextMap.get(node);
+          if (revDict[t]) {
+            node.nodeValue = revDict[t];
+          } else if (orig !== undefined && !revDict[norm(orig)]) {
+            node.nodeValue = orig;
+          }
+        }
+      }
+
+      document.querySelectorAll("option").forEach(opt => {
+        if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+        const en = opt.dataset.ibaEn;
+        opt.textContent = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+
+      document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+        if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+        const en = el.dataset.ibaPh;
+        el.placeholder = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+    } finally {
+      isMutating = false;
+    }
+  }
+
+  cacheInitialEnglish();
+
+  const observer = new MutationObserver(() => {
+    if (ibaUrdu && !isMutating) {
+      applyBilingualState(true);
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  const origToggle = window.toggleLanguage;
+  window.toggleLanguage = function() {
+    ibaUrdu = !ibaUrdu;
+    if (typeof origToggle === "function") {
+      try { origToggle(); } catch (e) {}
+    }
+    applyBilingualState(ibaUrdu);
+  };
+})();
+</script>
+
+
+</body></html>

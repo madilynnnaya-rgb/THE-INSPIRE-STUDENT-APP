@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #14233B;
+  --color-on-navy: #FFFFFF;
+  --color-primary: #2D63D8;
+  --color-on-primary: #FFFFFF;
+  --color-primary-soft: #EEF0FF;
+  --color-on-primary-soft: #14233B;
+  --color-warm-gold: #F2B544;
+  --color-on-warm-gold: #14233B;
+  --color-warm-gold-soft: #FFEED9;
+  --color-on-warm-gold-soft: #422C00;
+  --color-background: #F6F8FC;
+  --color-on-background: #172033;
+  --color-surface: #FFFFFF;
+  --color-on-surface: #172033;
+  --color-surface-subtle: #F0F4FA;
+  --color-on-surface-subtle: #172033;
+  --color-muted: #5B677D;
+  --color-border: #E3E9F2;
+  --color-success: #18865D;
+  --color-on-success: #FFFFFF;
+  --color-success-soft: #E7F5EF;
+  --color-on-success-soft: #0E5238;
+  --color-warning: #B7791F;
+  --color-on-warning: #121F35;
+  --color-warning-soft: #FEF5E7;
+  --color-on-warning-soft: #6E470B;
+  --color-danger: #C23D4B;
+  --color-on-danger: #FFFFFF;
+  --color-danger-soft: #FDECEF;
+  --color-on-danger-soft: #7A1C26;
+
+  --radius-sm: 4px;
+  --radius-DEFAULT: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 48px;
+  --spacing-page-margin: 24px;
+
+  --font-display: "Inter", sans-serif;
+  --font-headline: "Inter", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-label: "Inter", sans-serif;
+  --font-urdu: "Noto Nastaliq Urdu", "Inter", serif;
+  --font-mono: "Red Hat Mono", monospace;
+
+  --text-display-lg: 44px;
+  --text-display-lg--line-height: 52px;
+  --text-display-lg--letter-spacing: -0.75px;
+  --text-display-lg--font-weight: 700;
+
+  --text-display-lg-mobile: 30px;
+  --text-display-lg-mobile--line-height: 38px;
+  --text-display-lg-mobile--letter-spacing: -0.5px;
+  --text-display-lg-mobile--font-weight: 700;
+
+  --text-headline-lg: 32px;
+  --text-headline-lg--line-height: 40px;
+  --text-headline-lg--letter-spacing: -0.5px;
+  --text-headline-lg--font-weight: 700;
+
+  --text-headline-lg-mobile: 24px;
+  --text-headline-lg-mobile--line-height: 32px;
+  --text-headline-lg-mobile--letter-spacing: -0.25px;
+  --text-headline-lg-mobile--font-weight: 700;
+
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 32px;
+  --text-headline-md--letter-spacing: -0.25px;
+  --text-headline-md--font-weight: 600;
+
+  --text-headline-sm: 18px;
+  --text-headline-sm--line-height: 26px;
+  --text-headline-sm--letter-spacing: 0px;
+  --text-headline-sm--font-weight: 600;
+
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 26px;
+  --text-body-lg--letter-spacing: 0px;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 22px;
+  --text-body-md--letter-spacing: 0px;
+  --text-body-md--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0px;
+  --text-label-lg--font-weight: 600;
+
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--letter-spacing: 0.2px;
+  --text-label-sm--font-weight: 600;
+
+  --text-urdu-body: 16px;
+  --text-urdu-body--line-height: 34px;
+  --text-urdu-body--font-weight: 400;
+
+  --text-urdu-heading: 22px;
+  --text-urdu-heading--line-height: 44px;
+  --text-urdu-heading--font-weight: 700;
+
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 20px;
+  --text-mono-md--font-weight: 500;
+}
+
+@layer base {
+  .material-symbols-outlined {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1 !important;
+    box-sizing: content-box;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    vertical-align: middle;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .rounded-DEFAULT {
+    border-radius: 8px;
+  }
+}
+
+.font-urdu,
+.font-urdu body,
+.font-urdu input,
+.font-urdu textarea,
+.font-urdu select,
+.font-urdu button {
+  font-family: "Noto Nastaliq Urdu", "Inter", serif;
+}
+
+.font-urdu p,
+.font-urdu span,
+.font-urdu a,
+.font-urdu li,
+.font-urdu td,
+.font-urdu th,
+.font-urdu label,
+.font-urdu h1,
+.font-urdu h2,
+.font-urdu h3,
+.font-urdu h4 {
+  line-height: 2 !important;
+}
+
+.font-urdu .font-mono {
+  font-family: "Red Hat Mono", monospace !important;
+  direction: ltr !important;
+  unicode-bidi: isolate;
+  line-height: 1.4 !important;
+}
+
+.font-urdu .material-symbols-outlined {
+  font-family: "Material Symbols Outlined" !important;
+  line-height: 1 !important;
+}

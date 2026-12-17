@@ -1,0 +1,520 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Admin Assistant — The Inspire Business Academy Sadiqabad</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'navy': '#14233B',
+        'on-navy': '#FFFFFF',
+        'primary': '#2D63D8',
+        'on-primary': '#FFFFFF',
+        'primary-soft': '#EEF0FF',
+        'on-primary-soft': '#14233B',
+        'warm-gold': '#F2B544',
+        'on-warm-gold': '#14233B',
+        'warm-gold-soft': '#FFEED9',
+        'on-warm-gold-soft': '#422C00',
+        'background': '#F6F8FC',
+        'on-background': '#172033',
+        'surface': '#FFFFFF',
+        'on-surface': '#172033',
+        'surface-subtle': '#F0F4FA',
+        'on-surface-subtle': '#172033',
+        'muted': '#5B677D',
+        'border': '#E3E9F2',
+        'success': '#18865D',
+        'on-success': '#FFFFFF',
+        'success-soft': '#E7F5EF',
+        'on-success-soft': '#0E5238',
+        'warning': '#B7791F',
+        'on-warning': '#121F35',
+        'warning-soft': '#FEF5E7',
+        'on-warning-soft': '#6E470B',
+        'danger': '#C23D4B',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FDECEF',
+        'on-danger-soft': '#7A1C26',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'urdu': ['"Noto Nastaliq Urdu"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'urdu-body': ['16px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
+        'urdu-heading': ['22px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<style data-iba-urdu-css="true">
+  .font-urdu, .font-urdu body, .font-urdu input, .font-urdu textarea, .font-urdu select, .font-urdu button {
+    font-family: 'Noto Nastaliq Urdu', 'Inter', serif;
+  }
+  .font-urdu p, .font-urdu span, .font-urdu a, .font-urdu li, .font-urdu td, .font-urdu th, .font-urdu label, .font-urdu h1, .font-urdu h2, .font-urdu h3, .font-urdu h4 {
+    line-height: 2 !important;
+  }
+  .font-urdu .font-mono {
+    font-family: 'Red Hat Mono', monospace !important;
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    line-height: 1.4 !important;
+  }
+  .font-urdu .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    line-height: 1 !important;
+  }
+</style>
+</head>
+<body class="min-h-[1024px] bg-background text-on-background font-body antialiased flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared Admin Panel Sidebar -->
+  <aside class="hidden lg:flex w-64 shrink-0 bg-navy text-on-navy min-h-[1024px] flex-col justify-between p-gutter-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <div class="flex items-center gap-gutter-sm px-2 py-1">
+        <div class="w-9 h-9 rounded-DEFAULT bg-warm-gold text-on-warm-gold flex items-center justify-center font-headline text-label-sm">IBA</div>
+        <div class="flex flex-col">
+          <span class="font-headline text-label-lg leading-tight">Admin Panel</span>
+          <span class="font-body text-label-sm text-on-navy/80">Sadiqabad</span>
+        </div>
+      </div>
+
+      <nav aria-label="Admin navigation" class="flex flex-col gap-1">
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span><span>Dashboard</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-body text-label-lg"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">smart_toy</span><span>AI Assistant</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">group</span><span>Students</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">event_available</span><span>Attendance &amp; Batches</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span><span>Courses &amp; Syllabus</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">quiz</span><span>Assessments</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span><span>Fees &amp; Payments</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">summarize</span><span>Reports &amp; WhatsApp</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span><span>Content &amp; Certificates</span></a>
+      </nav>
+    </div>
+
+    <div class="bg-on-navy/10 rounded-lg p-3 flex flex-col gap-1">
+      <p class="font-headline text-label-sm text-warm-gold">Admin-Only AI</p>
+      <p class="font-body text-label-sm text-on-navy/85">Server-side Cloudflare AI Gateway · Role-scoped</p>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Utility Bar -->
+    <header class="bg-surface border-b border-border px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <h1 class="font-headline text-headline-sm text-navy" data-i18n="title">AI Admin Assistant</h1>
+        <span class="bg-warm-gold-soft text-on-warm-gold-soft px-2.5 py-0.5 rounded-full font-body text-label-sm">Approval Required for Changes</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <span class="font-body text-label-sm text-muted">Scope: <strong class="text-navy">Super Admin (All 4 Batches)</strong></span>
+        <button type="button" onclick="toggleLanguage()" class="inline-flex items-center gap-1 px-3 min-h-10 rounded-full border border-border bg-surface-subtle text-navy font-body text-label-sm">EN / اردو</button>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-md max-w-[1200px]">
+      <!-- Safety & State Bar -->
+      <div class="bg-surface border border-border rounded-lg px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-label-sm text-muted mr-1">State:</span>
+          <button type="button" onclick="setAiState(&#39;review&#39;)" class="aistate px-2.5 py-1 rounded-DEFAULT text-label-sm bg-navy text-on-navy" data-s="review">Proposed Action</button>
+          <button type="button" onclick="setAiState(&#39;confirm&#39;)" class="aistate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="confirm">Destructive Confirm</button>
+          <button type="button" onclick="setAiState(&#39;applied&#39;)" class="aistate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="applied">Approved &amp; Applied</button>
+          <button type="button" onclick="setAiState(&#39;empty&#39;)" class="aistate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="empty">Welcome</button>
+          <button type="button" onclick="setAiState(&#39;denied&#39;)" class="aistate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="denied">Permission Denied</button>
+        </div>
+        <span class="font-body text-label-sm text-muted">No silent DB mutations · No student-facing AI</span>
+      </div>
+
+      <!-- Three-Zone Desktop Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md flex-1">
+        <!-- Zone 1: Conversation & Task Shortcuts (4 cols) -->
+        <section class="lg:col-span-4 bg-surface border border-border rounded-xl p-gutter-md flex flex-col justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-sm">
+            <h2 class="font-headline text-label-lg text-navy">Suggested Admin Tasks</h2>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">Search student records</button>
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">Prepare attendance</button>
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">Manage fee entries</button>
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">Assign daily test</button>
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">Generate reports</button>
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">Manage syllabus</button>
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">Draft announcement</button>
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">Analyze risk</button>
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">Coaching notes</button>
+              <button type="button" class="px-2.5 py-1.5 rounded-DEFAULT bg-surface-subtle border border-border text-label-sm text-navy hover:bg-primary-soft">WhatsApp text</button>
+            </div>
+
+            <div class="border-t border-border pt-3 flex flex-col gap-2.5">
+              <div class="bg-primary-soft/60 rounded-lg p-3 text-body-md text-navy">
+                <span class="font-headline text-label-sm text-primary block mb-1">Admin Prompt</span>
+                Prepare a fee payment entry of Rs.2500/- for Ayesha Khan (Batch 1 — Girls) for December 2026 and draft her WhatsApp receipt text.
+              </div>
+              <div class="bg-surface-subtle rounded-lg p-3 text-body-md text-navy">
+                <span class="font-headline text-label-sm text-navy block mb-1">AI Assistant</span>
+                I found <strong>Ayesha Khan (ID: ayesha.sdk.01)</strong> in Batch 1 — Girls. I have prepared a proposed ledger update and WhatsApp receipt preview. Nothing has been saved yet—review the right panel to approve.
+              </div>
+            </div>
+          </div>
+
+          <form onsubmit="event.preventDefault();" class="flex gap-2 border-t border-border pt-3">
+            <input type="text" placeholder="Ask AI to search, draft, or prepare changes..." class="flex-1 min-h-10 rounded-DEFAULT border border-border px-3 text-body-md">
+            <button type="submit" class="bg-primary text-on-primary px-4 min-h-10 rounded-DEFAULT text-label-lg">Send</button>
+          </form>
+        </section>
+
+        <!-- Zone 2: Context & Search Results Panel (4 cols) -->
+        <section class="lg:col-span-4 bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-label-lg text-navy">Record Context &amp; Filters</h2>
+            <span class="bg-primary-soft text-on-primary-soft px-2 py-0.5 rounded-full text-label-sm">Batch 1 — Girls</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <select aria-label="Filter by batch" class="min-h-10 rounded-DEFAULT border border-border text-body-md px-2.5">
+              <option>Batch 1 — Girls</option>
+              <option>All 4 Batches</option>
+              <option>Batch 2 — Boys</option>
+            </select>
+            <select aria-label="Filter by module" class="min-h-10 rounded-DEFAULT border border-border text-body-md px-2.5">
+              <option>Fees &amp; Ledger</option>
+              <option>Attendance</option>
+              <option>Daily Tests</option>
+            </select>
+          </div>
+
+          <div class="bg-surface-subtle border border-border rounded-lg p-3 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-headline text-label-lg text-navy">Ayesha Khan</span>
+              <span class="font-mono text-label-sm text-muted">ayesha.sdk.01</span>
+            </div>
+            <p class="text-body-md text-muted">Batch 1 — Girls (10:00 AM–12:00 PM PKT)</p>
+            <p class="text-body-md text-navy">Current Balance Due: <strong class="font-mono text-danger">Rs.2500/-</strong></p>
+            <p class="text-label-sm text-muted">Track: MS Office (Excel, Word, PowerPoint)</p>
+          </div>
+
+          <div class="border border-border rounded-lg p-3 flex flex-col gap-1.5">
+            <span class="font-headline text-label-sm text-navy">WhatsApp Receipt Draft (Manual Copy)</span>
+            <p class="text-body-md text-muted bg-surface-subtle p-2 rounded">
+              Assalamu Alaikum, fee payment of Rs.2500/- for December 2026 has been recorded for Ayesha Khan at The Inspire Business Academy Sadiqabad.
+            </p>
+          </div>
+
+          <div class="mt-auto border-t border-border pt-3">
+            <span class="font-headline text-label-sm text-navy block mb-1">Recent AI Audit Trail</span>
+            <p class="font-mono text-label-sm text-muted">AUD-2026-884 · Drafted fee entry · Pending Admin Approval</p>
+          </div>
+        </section>
+
+        <!-- Zone 3: Proposed-Action Review Panel (4 cols) -->
+        <section class="lg:col-span-4 bg-surface border border-border rounded-xl p-gutter-md flex flex-col justify-between gap-gutter-md">
+          <!-- Review State -->
+          <div id="ai-review" class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-label-lg text-navy">Proposed Action Review</h2>
+              <span class="bg-warning-soft text-on-warning-soft px-2.5 py-0.5 rounded-full text-label-sm">Awaiting Approval</span>
+            </div>
+
+            <div class="bg-surface-subtle border border-border rounded-lg p-3 flex flex-col gap-2 text-body-md">
+              <div class="flex justify-between"><span class="text-muted">Affected Student:</span><strong class="text-navy">Ayesha Khan</strong></div>
+              <div class="flex justify-between"><span class="text-muted">Batch Scope:</span><strong class="text-navy">Batch 1 — Girls</strong></div>
+              <div class="flex justify-between"><span class="text-muted">Action Type:</span><strong class="text-navy">Record Fee Payment</strong></div>
+            </div>
+
+            <div class="border border-border rounded-lg overflow-hidden">
+              <div class="bg-surface-subtle px-3 py-2 text-label-sm text-navy font-headline border-b border-border">Before / After Field Preview</div>
+              <div class="p-3 flex flex-col gap-2 text-body-md">
+                <div class="flex items-center justify-between">
+                  <span class="text-muted">Dec 2026 Status</span>
+                  <span><span class="text-danger line-through mr-1">Due</span> → <strong class="text-on-success-soft">Paid</strong></span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-muted">Outstanding</span>
+                  <span><span class="font-mono text-danger line-through mr-1">Rs.2500/-</span> → <strong class="font-mono text-on-success-soft">Rs.0/-</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-primary-soft/60 rounded-lg p-3 text-label-sm text-on-primary-soft">
+              <strong>Consequence:</strong> Updates student fee ledger, generates receipt #IBA-4419, and logs to immutable audit trail.
+            </div>
+
+            <div class="flex gap-gutter-sm pt-2">
+              <button type="button" onclick="setAiState(&#39;applied&#39;)" class="flex-1 min-h-[44px] bg-primary text-on-primary rounded-DEFAULT font-body text-label-lg">Approve &amp; Apply</button>
+              <button type="button" onclick="setAiState(&#39;empty&#39;)" class="min-h-[44px] px-4 bg-surface border border-border text-navy rounded-DEFAULT font-body text-label-lg">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Destructive Confirmation State -->
+          <div id="ai-confirm" hidden class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-label-lg text-danger">Sensitive Action Confirmation</h2>
+              <span class="bg-danger-soft text-on-danger-soft px-2.5 py-0.5 rounded-full text-label-sm">High Impact</span>
+            </div>
+            <div class="bg-danger-soft border border-danger/30 text-on-danger-soft rounded-lg p-3 text-body-md">
+              <strong>Impact Warning:</strong> Modifying attendance or overriding composite rank will recalculate punctuality, attendance score, and award eligibility for Batch 1 — Girls.
+            </div>
+            <label class="flex items-start gap-2 text-body-md text-navy cursor-pointer">
+              <input type="checkbox" class="mt-1 rounded border-border text-danger">
+              <span>I confirm this sensitive override and understand it is permanently audited.</span>
+            </label>
+            <div class="flex gap-gutter-sm">
+              <button type="button" onclick="setAiState(&#39;applied&#39;)" class="flex-1 min-h-[44px] bg-danger text-on-danger rounded-DEFAULT font-body text-label-lg">Confirm &amp; Apply</button>
+              <button type="button" onclick="setAiState(&#39;review&#39;)" class="min-h-[44px] px-4 bg-surface border border-border text-navy rounded-DEFAULT font-body text-label-lg">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Approved & Applied State -->
+          <div id="ai-applied" hidden class="flex flex-col gap-gutter-md">
+            <div class="bg-success-soft border border-success/30 text-on-success-soft rounded-lg p-gutter-md flex items-start gap-2">
+              <span class="material-symbols-outlined text-[22px] shrink-0" aria-hidden="true">check_circle</span>
+              <div>
+                <p class="font-headline text-label-lg">Server Confirmed &amp; Applied</p>
+                <p class="text-body-md">Fee payment Rs.2500/- recorded for Ayesha Khan. Audit Ref: <span class="font-mono">AUD-2026-884</span>.</p>
+              </div>
+            </div>
+            <button type="button" onclick="setAiState(&#39;review&#39;)" class="min-h-10 bg-surface-subtle border border-border text-navy rounded-DEFAULT text-label-lg">Review Next Task</button>
+          </div>
+
+          <!-- Empty / Welcome State -->
+          <div id="ai-empty" hidden class="flex flex-col items-center text-center gap-2 py-6">
+            <span class="material-symbols-outlined text-primary text-[32px]" aria-hidden="true">smart_toy</span>
+            <p class="font-headline text-label-lg text-navy">No Pending Action</p>
+            <p class="text-body-md text-muted">Select a task shortcut or ask the assistant to prepare a student, attendance, test, or fee action for review.</p>
+          </div>
+
+          <!-- Permission Denied State -->
+          <div id="ai-denied" hidden class="bg-danger-soft border border-danger/30 text-on-danger-soft rounded-lg p-gutter-md flex flex-col gap-2">
+            <p class="font-headline text-label-lg">Permission Denied</p>
+            <p class="text-body-md">Your Batch Admin role cannot query or propose edits for Batch 2 — Boys. AI respects server-side RLS.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function setAiState(s) {
+      ['review','confirm','applied','empty','denied'].forEach(id => {
+        document.getElementById('ai-' + id).hidden = (id !== s);
+      });
+      document.querySelectorAll('.aistate').forEach(b => {
+        b.className = b.dataset.s === s
+          ? 'aistate px-2.5 py-1 rounded-DEFAULT text-label-sm bg-navy text-on-navy'
+          : 'aistate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle';
+      });
+    }
+    let isUrdu = false;
+    function toggleLanguage() {
+      isUrdu = !isUrdu;
+      document.documentElement.dir = isUrdu ? 'rtl' : 'ltr';
+      const el = document.querySelector('[data-i18n="title"]');
+      el.textContent = isUrdu ? 'اے آئی ایڈمن اسسٹنٹ' : 'AI Admin Assistant';
+      el.classList.toggle('font-urdu', isUrdu);
+    }
+  </script>
+
+<script data-iba-bilingual="true">
+(function() {
+  const dict = {"AI Admin Assistant": "اے آئی ایڈمن اسسٹنٹ", "AI Assistant": "اے آئی اسسٹنٹ", "Action Type:": "عمل کی قسم:", "Admin Panel": "ایڈمن پینل", "Admin Prompt": "ایڈمن پرامپٹ", "Admin-Only AI": "صرف ایڈمن کے لیے اے آئی", "Affected Student:": "متاثرہ طالب علم:", "All 4 Batches": "تمام 4 بیچز", "Analyze risk": "خطرے کا تجزیہ کریں", "Approval Required for Changes": "تبدیلیوں کے لیے منظوری درکار ہے", "Approve & Apply": "منظور کریں اور لاگو کریں", "Approved & Applied": "منظور اور لاگو ہوگیا", "Ask AI to search, draft, or prepare changes...": "تلاش، ڈرافٹ یا تبدیلیوں کی تیاری کے لیے اے آئی سے کہیں...", "Assalamu Alaikum, fee payment of Rs.2500/- for December 2026 has been recorded for Ayesha Khan at The Inspire Business Academy Sadiqabad.": "السلام علیکم، دی انسپائر بزنس اکیڈمی صادق آباد میں عائشہ خان کی دسمبر 2026 کی فیس Rs.2500/- درج کر لی گئی ہے۔", "Assessments": "اسسمنٹس", "Assign daily test": "روزانہ ٹیسٹ تفویض کریں", "Attendance": "حاضری", "Attendance & Batches": "حاضری اور بیچز", "Awaiting Approval": "منظوری کا منتظر", "Ayesha Khan": "عائشہ خان", "Ayesha Khan (ID: ayesha.sdk.01)": "عائشہ خان (آئی ڈی: ayesha.sdk.01)", "Batch 1 — Girls": "بیچ 1 — گرلز", "Batch 1 — Girls (10:00 AM–12:00 PM PKT)": "بیچ 1 — گرلز (صبح 10:00–دوپہر 12:00 PKT)", "Batch 2 — Boys": "بیچ 2 — بوائز", "Batch Scope:": "بیچ کا دائرہ اختیار:", "Before / After Field Preview": "پہلے / بعد میں فیلڈ کا پیش نظارہ", "Cancel": "منسوخ کریں", "Coaching notes": "کوچنگ نوٹس", "Confirm & Apply": "تصدیق کریں اور لاگو کریں", "Consequence:": "نتیجہ:", "Content & Certificates": "مواد اور سرٹیفکیٹس", "Courses & Syllabus": "کورسز اور نصاب", "Current Balance Due:": "موجودہ واجب الادا بقایا:", "Daily Tests": "روزانہ ٹیسٹ", "Dashboard": "ڈیش بورڈ", "Dec 2026 Status": "دسمبر 2026 اسٹیٹس", "Destructive Confirm": "حساس تصدیق", "Draft announcement": "اعلان کا مسودہ تیار کریں", "Due": "واجب الادا", "Fee payment Rs.2500/- recorded for Ayesha Khan. Audit Ref:": "عائشہ خان کی فیس Rs.2500/- درج ہوگئی۔ آڈٹ حوالہ:", "Fees & Ledger": "فیس اور لیجر", "Fees & Payments": "فیس اور ادائیگیاں", "Generate reports": "رپورٹس بنائیں", "High Impact": "زیادہ اثر", "I confirm this sensitive override and understand it is permanently audited.": "میں اس حساس تبدیلی کی تصدیق کرتا ہوں اور سمجھتا ہوں کہ یہ مستقل آڈٹ میں محفوظ ہوگی۔", "I found": "مجھے مل گیا", "Impact Warning:": "اثرات کی تنبیہ:", "Manage fee entries": "فیس اندراجات کا انتظام کریں", "Manage syllabus": "نصاب کا انتظام کریں", "Modifying attendance or overriding composite rank will recalculate punctuality, attendance score, and award eligibility for Batch 1 — Girls.": "حاضری میں تبدیلی یا مجموعی رینک بدلنے سے بیچ 1 — گرلز کی پابندی وقت، حاضری اسکور اور ایوارڈ کی اہلیت دوبارہ حساب ہوگی۔", "No Pending Action": "کوئی زیر التوا عمل نہیں", "No silent DB mutations · No student-facing AI": "کوئی خفیہ ڈیٹا بیس تبدیلی نہیں · طلبہ کے لیے اے آئی نہیں", "Outstanding": "واجب الادا", "Paid": "ادا شدہ", "Permission Denied": "اجازت مسترد", "Prepare a fee payment entry of Rs.2500/- for Ayesha Khan (Batch 1 — Girls) for December 2026 and draft her WhatsApp receipt text.": "عائشہ خان (بیچ 1 — گرلز) کے لیے دسمبر 2026 کی فیس Rs.2500/- کا اندراج تیار کریں اور واٹس ایپ رسید کا متن لکھیں۔", "Prepare attendance": "حاضری تیار کریں", "Proposed Action": "مجوزہ عمل", "Proposed Action Review": "مجوزہ عمل کا جائزہ", "Recent AI Audit Trail": "حالیہ اے آئی آڈٹ ٹریل", "Record Context & Filters": "ریکارڈ کا سیاق و سباق اور فلٹرز", "Record Fee Payment": "فیس ادائیگی درج کریں", "Reports & WhatsApp": "رپورٹس اور واٹس ایپ", "Review Next Task": "اگلا کام دیکھیں", "Sadiqabad": "صادق آباد", "Scope:": "دائرہ اختیار:", "Search student records": "طلبہ کا ریکارڈ تلاش کریں", "Select a task shortcut or ask the assistant to prepare a student, attendance, test, or fee action for review.": "کوئی کام منتخب کریں یا اسسٹنٹ سے طالب علم، حاضری، ٹیسٹ یا فیس کا عمل جائزے کے لیے تیار کرنے کو کہیں۔", "Send": "بھیجیں", "Sensitive Action Confirmation": "حساس عمل کی تصدیق", "Server Confirmed & Applied": "سرور سے تصدیق اور لاگو ہوگیا", "Server-side Cloudflare AI Gateway · Role-scoped": "سرور سائیڈ کلاؤڈ فلیئر اے آئی گیٹ وے · کردار کے مطابق", "State:": "حالت:", "Students": "طلبہ", "Suggested Admin Tasks": "تجویز کردہ ایڈمن کام", "Super Admin (All 4 Batches)": "سپر ایڈمن (تمام 4 بیچز)", "Track: MS Office (Excel, Word, PowerPoint)": "ٹریک: ایم ایس آفس (ایکسل، ورڈ، پاورپوائنٹ)", "Updates student fee ledger, generates receipt #IBA-4419, and logs to immutable audit trail.": "طالب علم کا فیس لیجر اپ ڈیٹ کرتا ہے، رسید #IBA-4419 بناتا ہے اور ناقابلِ تبدیل آڈٹ ٹریل میں محفوظ کرتا ہے۔", "Welcome": "خوش آمدید", "WhatsApp Receipt Draft (Manual Copy)": "واٹس ایپ رسید کا مسودہ (دستی کاپی)", "WhatsApp text": "واٹس ایپ متن", "Your Batch Admin role cannot query or propose edits for Batch 2 — Boys. AI respects server-side RLS.": "آپ کا بیچ ایڈمن کردار بیچ 2 — بوائز کے لیے ریکارڈ نہیں دیکھ سکتا اور نہ ترمیم تجویز کر سکتا ہے۔ اے آئی سرور سائیڈ RLS کا احترام کرتا ہے۔", "in Batch 1 — Girls. I have prepared a proposed ledger update and WhatsApp receipt preview. Nothing has been saved yet—review the right panel to approve.": "بیچ 1 — گرلز میں۔ میں نے مجوزہ لیجر اپ ڈیٹ اور واٹس ایپ رسید کا پیش نظارہ تیار کر دیا ہے۔ ابھی کچھ محفوظ نہیں ہوا — منظوری کے لیے دائیں پینل کا جائزہ لیں۔", "Copied!": "کاپی ہوگیا!", "Verifying role & session...": "کردار اور سیشن کی تصدیق ہو رہی ہے...", "2. Maghrib Prayer": "2. نمازِ مغرب", "2. Revision": "2. دہرائی", "Batch 4 — Boys (5:00 PM – 7:00 PM PKT)": "بیچ 4 — بوائز (شام 5:00 – 7:00 PKT)", "Batch 1 — Girls (10:00 AM – 12:00 PM PKT)": "بیچ 1 — گرلز (صبح 10:00 – دوپہر 12:00 PKT)", "Reserved 25-minute Maghrib prayer break for Batch 4 (Boys).": "بیچ 4 (بوائز) کے لیے 25 منٹ کا نمازِ مغرب کا وقفہ۔", "Guided review of MS Excel formulas before the Daily Test.": "روزانہ ٹیسٹ سے پہلے ایم ایس ایکسل فارمولاز کی رہنمائی میں دہرائی۔", "Super Admin": "سپر ایڈمن", "Batch Admin": "بیچ ایڈمن", "All 4 Batches (Academy-Wide)": "تمام 4 بیچز (پوری اکیڈمی)", "Super Admin · All Batches": "سپر ایڈمن · تمام بیچز", "Batch Admin · Batch 1 Girls Only": "بیچ ایڈمن · صرف بیچ 1 گرلز", "7 student accounts overdue": "7 طلبہ کے اکاؤنٹس واجب الادا ہیں", "2 Batch 1 accounts overdue": "بیچ 1 کے 2 اکاؤنٹس واجب الادا ہیں", "Batch Admin · Batch 1 Girls": "بیچ ایڈمن · بیچ 1 گرلز"};
+  const revDict = {};
+  for (const [en, ur] of Object.entries(dict)) {
+    if (!revDict[ur]) revDict[ur] = en;
+  }
+
+  const origTextMap = new WeakMap();
+  let ibaUrdu = false;
+  let isMutating = false;
+
+  function norm(s) {
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function translateText(str, toUrdu) {
+    const t = norm(str);
+    if (!t) return str;
+    if (toUrdu) {
+      if (dict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + dict[t] + trail;
+      }
+      return str;
+    } else {
+      if (revDict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + revDict[t] + trail;
+      }
+      return str;
+    }
+  }
+
+  function cacheInitialEnglish() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+      if (!origTextMap.has(node)) {
+        origTextMap.set(node, node.nodeValue);
+      }
+    }
+    document.querySelectorAll("option").forEach(opt => {
+      if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+    });
+    document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+      if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+    });
+  }
+
+  function applyBilingualState(isUrdu) {
+    isMutating = true;
+    try {
+      const html = document.documentElement;
+      html.lang = isUrdu ? "ur" : "en";
+      html.dir = isUrdu ? "rtl" : "ltr";
+      document.body.classList.toggle("font-urdu", isUrdu);
+      document.body.classList.toggle("font-body", !isUrdu);
+
+      document.querySelectorAll('.font-mono, input[type="date"], input[type="time"], input[type="tel"], input[type="email"], [data-ltr="true"]').forEach(el => {
+        el.setAttribute("dir", "ltr");
+      });
+
+      document.querySelectorAll(".material-symbols-outlined").forEach(icon => {
+        const t = icon.textContent.trim();
+        if (isUrdu && t === "arrow_forward") icon.textContent = "arrow_back";
+        else if (!isUrdu && t === "arrow_back") icon.textContent = "arrow_forward";
+        else if (isUrdu && t === "chevron_right") icon.textContent = "chevron_left";
+        else if (!isUrdu && t === "chevron_left") icon.textContent = "chevron_right";
+      });
+
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!parent) continue;
+        if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+        const raw = node.nodeValue;
+        if (!raw || !raw.trim()) continue;
+        const t = norm(raw);
+        if (t === "EN / اردو" || t === "IBA") continue;
+
+        if (!origTextMap.has(node)) {
+          origTextMap.set(node, raw);
+        }
+        if (isUrdu) {
+          const base = origTextMap.get(node);
+          const nextVal = dict[norm(base)] ? translateText(base, true) : translateText(raw, true);
+          if (nextVal !== raw) node.nodeValue = nextVal;
+        } else {
+          const orig = origTextMap.get(node);
+          if (revDict[t]) {
+            node.nodeValue = revDict[t];
+          } else if (orig !== undefined && !revDict[norm(orig)]) {
+            node.nodeValue = orig;
+          }
+        }
+      }
+
+      document.querySelectorAll("option").forEach(opt => {
+        if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+        const en = opt.dataset.ibaEn;
+        opt.textContent = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+
+      document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+        if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+        const en = el.dataset.ibaPh;
+        el.placeholder = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+    } finally {
+      isMutating = false;
+    }
+  }
+
+  cacheInitialEnglish();
+
+  const observer = new MutationObserver(() => {
+    if (ibaUrdu && !isMutating) {
+      applyBilingualState(true);
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  const origToggle = window.toggleLanguage;
+  window.toggleLanguage = function() {
+    ibaUrdu = !ibaUrdu;
+    if (typeof origToggle === "function") {
+      try { origToggle(); } catch (e) {}
+    }
+    applyBilingualState(ibaUrdu);
+  };
+})();
+</script>
+
+
+</body></html>

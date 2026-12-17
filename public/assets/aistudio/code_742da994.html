@@ -1,0 +1,377 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Sign In (Mobile) — The Inspire Business Academy Sadiqabad</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'navy': '#14233B',
+        'on-navy': '#FFFFFF',
+        'primary': '#2D63D8',
+        'on-primary': '#FFFFFF',
+        'primary-soft': '#EEF0FF',
+        'on-primary-soft': '#14233B',
+        'warm-gold': '#F2B544',
+        'on-warm-gold': '#14233B',
+        'warm-gold-soft': '#FFEED9',
+        'on-warm-gold-soft': '#422C00',
+        'background': '#F6F8FC',
+        'on-background': '#172033',
+        'surface': '#FFFFFF',
+        'on-surface': '#172033',
+        'surface-subtle': '#F0F4FA',
+        'on-surface-subtle': '#172033',
+        'muted': '#5B677D',
+        'border': '#E3E9F2',
+        'success': '#18865D',
+        'on-success': '#FFFFFF',
+        'success-soft': '#E7F5EF',
+        'on-success-soft': '#0E5238',
+        'warning': '#B7791F',
+        'on-warning': '#121F35',
+        'warning-soft': '#FEF5E7',
+        'on-warning-soft': '#6E470B',
+        'danger': '#C23D4B',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FDECEF',
+        'on-danger-soft': '#7A1C26',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'urdu': ['"Noto Nastaliq Urdu"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'urdu-body': ['16px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
+        'urdu-heading': ['22px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<style data-iba-urdu-css="true">
+  .font-urdu, .font-urdu body, .font-urdu input, .font-urdu textarea, .font-urdu select, .font-urdu button {
+    font-family: 'Noto Nastaliq Urdu', 'Inter', serif;
+  }
+  .font-urdu p, .font-urdu span, .font-urdu a, .font-urdu li, .font-urdu td, .font-urdu th, .font-urdu label, .font-urdu h1, .font-urdu h2, .font-urdu h3, .font-urdu h4 {
+    line-height: 2 !important;
+  }
+  .font-urdu .font-mono {
+    font-family: 'Red Hat Mono', monospace !important;
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    line-height: 1.4 !important;
+  }
+  .font-urdu .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    line-height: 1 !important;
+  }
+</style>
+</head>
+<body class="min-h-[884px] bg-background text-on-background font-body antialiased flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <header class="bg-surface border-b border-border px-gutter-md h-14 flex items-center justify-between">
+    <div class="flex items-center gap-gutter-sm">
+      <div class="w-8 h-8 rounded-DEFAULT bg-navy text-warm-gold flex items-center justify-center font-headline text-label-sm">IBA</div>
+      <span class="font-headline text-label-lg text-navy">Admin Panel</span>
+    </div>
+    <button type="button" onclick="toggleLanguage()" class="inline-flex items-center gap-1 px-3 min-h-10 rounded-full border border-border bg-surface-subtle text-navy font-body text-label-sm">EN / اردو</button>
+  </header>
+
+  <main class="flex-1 px-gutter-md py-gutter-lg flex flex-col justify-center gap-gutter-md">
+    <div class="bg-navy text-on-navy rounded-xl p-gutter-lg flex flex-col gap-2">
+      <span class="bg-warm-gold text-on-warm-gold px-2.5 py-0.5 rounded-full font-body text-label-sm w-fit">Role-Scoped Access</span>
+      <h1 class="font-headline text-headline-lg-mobile" data-i18n="title">Admin Sign In</h1>
+      <p class="font-body text-body-md text-on-navy/85" data-i18n="subtitle">The Inspire Business Academy — Sadiqabad. Provisioned staff accounts only.</p>
+    </div>
+
+    <section class="bg-surface border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+      <!-- State Selector -->
+      <div class="flex flex-wrap gap-1.5 bg-surface-subtle p-2 rounded-lg border border-border">
+        <button type="button" onclick="setState(&#39;default&#39;)" class="m-state px-2.5 py-1 rounded-DEFAULT text-label-sm bg-navy text-on-navy" data-state="default">Ready</button>
+        <button type="button" onclick="setState(&#39;invalid&#39;)" class="m-state px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy" data-state="invalid">Invalid</button>
+        <button type="button" onclick="setState(&#39;inactive&#39;)" class="m-state px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy" data-state="inactive">Inactive</button>
+        <button type="button" onclick="setState(&#39;locked&#39;)" class="m-state px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy" data-state="locked">Locked</button>
+        <button type="button" onclick="setState(&#39;reset&#39;)" class="m-state px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy" data-state="reset">Reset</button>
+        <button type="button" onclick="setState(&#39;success&#39;)" class="m-state px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy" data-state="success">Success</button>
+      </div>
+
+      <div id="m-alert-invalid" hidden class="bg-danger-soft text-on-danger-soft rounded-lg p-3 text-body-md flex items-start gap-2">
+        <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">error</span>
+        <span>Invalid credentials. Please check your Staff ID and password.</span>
+      </div>
+      <div id="m-alert-inactive" hidden class="bg-warning-soft text-on-warning-soft rounded-lg p-3 text-body-md flex items-start gap-2">
+        <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">person_off</span>
+        <span>Account inactive. Contact a Super Admin to reactivate.</span>
+      </div>
+      <div id="m-alert-locked" hidden class="bg-danger-soft text-on-danger-soft rounded-lg p-3 text-body-md flex items-start gap-2">
+        <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">lock_clock</span>
+        <span>Locked for 15 minutes after repeated failed attempts.</span>
+      </div>
+      <div id="m-alert-reset" hidden class="bg-primary-soft text-on-primary-soft rounded-lg p-3 text-body-md flex items-start gap-2">
+        <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">mark_email_read</span>
+        <span>Single-use reset link sent to your verified admin email.</span>
+      </div>
+      <div id="m-alert-success" hidden class="bg-success-soft text-on-success-soft rounded-lg p-3 text-body-md flex items-start gap-2">
+        <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+        <span>Signed in as Batch Admin (Batch 1 Girls). Opening dashboard...</span>
+      </div>
+
+      <form onsubmit="event.preventDefault(); setState(&#39;success&#39;);" class="flex flex-col gap-gutter-md">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-body text-label-lg text-navy" data-i18n="identifierLabel">Admin Email or Staff ID *</span>
+          <input type="text" required value="admin.batch1@inspire.edu.pk" class="w-full min-h-[48px] rounded-DEFAULT border border-border px-3 text-body-lg">
+        </label>
+
+        <label class="flex flex-col gap-1.5">
+          <span class="font-body text-label-lg text-navy" data-i18n="passwordLabel">Password *</span>
+          <div class="relative flex items-center">
+            <input id="m-pwd" type="password" required value="••••••••••••" class="w-full min-h-[48px] rounded-DEFAULT border border-border pl-3 pr-12 text-body-lg">
+            <button type="button" onclick="const p=document.getElementById(&#39;m-pwd&#39;); p.type=p.type===&#39;password&#39;?&#39;text&#39;:&#39;password&#39;;" aria-label="Show or hide password" class="absolute right-3 text-muted">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+        </label>
+
+        <button type="submit" class="w-full min-h-[48px] bg-primary text-on-primary rounded-DEFAULT font-body text-label-lg flex items-center justify-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">login</span>
+          <span data-i18n="signInBtn">Sign In to Admin Panel</span>
+        </button>
+      </form>
+
+      <div class="flex items-center justify-between pt-2 border-t border-border">
+        <button type="button" onclick="setState(&#39;reset&#39;)" class="font-body text-label-sm text-primary hover:underline">Request Password Reset</button>
+        <a href="#" class="font-body text-label-sm text-muted">Public Site</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let isUrdu = false;
+    const copy = {
+      en: { title: 'Admin Sign In', subtitle: 'The Inspire Business Academy — Sadiqabad. Provisioned staff accounts only.', identifierLabel: 'Admin Email or Staff ID *', passwordLabel: 'Password *', signInBtn: 'Sign In to Admin Panel' },
+      ur: { title: 'ایڈمن سائن ان', subtitle: 'دی انسپائر بزنس اکیڈمی صادق آباد — صرف منظور شدہ اسٹاف اکاؤنٹس۔', identifierLabel: 'ایڈمن ای میل یا اسٹاف آئی ڈی *', passwordLabel: 'پاس ورڈ *', signInBtn: 'ایڈمن پینل میں سائن ان کریں' }
+    };
+    function toggleLanguage() {
+      isUrdu = !isUrdu;
+      document.documentElement.dir = isUrdu ? 'rtl' : 'ltr';
+      const lang = isUrdu ? 'ur' : 'en';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (copy[lang][k]) { el.textContent = copy[lang][k]; el.classList.toggle('font-urdu', isUrdu); }
+      });
+    }
+    function setState(s) {
+      ['invalid','inactive','locked','reset','success'].forEach(id => {
+        document.getElementById('m-alert-' + id).hidden = (id !== s);
+      });
+      document.querySelectorAll('.m-state').forEach(b => {
+        b.className = b.dataset.state === s
+          ? 'm-state px-2.5 py-1 rounded-DEFAULT text-label-sm bg-navy text-on-navy'
+          : 'm-state px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy';
+      });
+    }
+  </script>
+
+<script data-iba-bilingual="true">
+(function() {
+  const dict = {"Account inactive. Contact a Super Admin to reactivate.": "اکاؤنٹ غیر فعال ہے۔ دوبارہ فعال کرنے کے لیے سپر ایڈمن سے رابطہ کریں۔", "Admin Email or Staff ID *": "ایڈمن ای میل یا اسٹاف آئی ڈی *", "Admin Panel": "ایڈمن پینل", "Admin Sign In": "ایڈمن سائن ان", "Inactive": "غیر فعال", "Invalid": "غلط", "Invalid credentials. Please check your Staff ID and password.": "غلط تفصیلات۔ براہ کرم اپنی اسٹاف آئی ڈی اور پاس ورڈ چیک کریں۔", "Locked": "لاک", "Locked for 15 minutes after repeated failed attempts.": "بار بار ناکام کوششوں کے بعد 15 منٹ کے لیے لاک۔", "Password *": "پاس ورڈ *", "Public Site": "پبلک سائٹ", "Ready": "تیار", "Request Password Reset": "پاس ورڈ ری سیٹ کی درخواست کریں", "Reset": "ری سیٹ", "Role-Scoped Access": "کردار کے مطابق رسائی", "Sign In to Admin Panel": "ایڈمن پینل میں سائن ان کریں", "Signed in as Batch Admin (Batch 1 Girls). Opening dashboard...": "بیچ ایڈمن (بیچ 1 گرلز) کے طور پر سائن ان ہوگیا۔ ڈیش بورڈ کھل رہا ہے...", "Single-use reset link sent to your verified admin email.": "آپ کے تصدیق شدہ ایڈمن ای میل پر یک بارگی ری سیٹ لنک بھیج دیا گیا۔", "Success": "کامیابی", "The Inspire Business Academy — Sadiqabad. Provisioned staff accounts only.": "دی انسپائر بزنس اکیڈمی — صادق آباد۔ صرف جاری کردہ اسٹاف اکاؤنٹس۔", "Copied!": "کاپی ہوگیا!", "Verifying role & session...": "کردار اور سیشن کی تصدیق ہو رہی ہے...", "2. Maghrib Prayer": "2. نمازِ مغرب", "2. Revision": "2. دہرائی", "Batch 4 — Boys (5:00 PM – 7:00 PM PKT)": "بیچ 4 — بوائز (شام 5:00 – 7:00 PKT)", "Batch 1 — Girls (10:00 AM – 12:00 PM PKT)": "بیچ 1 — گرلز (صبح 10:00 – دوپہر 12:00 PKT)", "Reserved 25-minute Maghrib prayer break for Batch 4 (Boys).": "بیچ 4 (بوائز) کے لیے 25 منٹ کا نمازِ مغرب کا وقفہ۔", "Guided review of MS Excel formulas before the Daily Test.": "روزانہ ٹیسٹ سے پہلے ایم ایس ایکسل فارمولاز کی رہنمائی میں دہرائی۔", "Super Admin": "سپر ایڈمن", "Batch Admin": "بیچ ایڈمن", "All 4 Batches (Academy-Wide)": "تمام 4 بیچز (پوری اکیڈمی)", "Super Admin · All Batches": "سپر ایڈمن · تمام بیچز", "Batch Admin · Batch 1 Girls Only": "بیچ ایڈمن · صرف بیچ 1 گرلز", "7 student accounts overdue": "7 طلبہ کے اکاؤنٹس واجب الادا ہیں", "2 Batch 1 accounts overdue": "بیچ 1 کے 2 اکاؤنٹس واجب الادا ہیں", "Batch Admin · Batch 1 Girls": "بیچ ایڈمن · بیچ 1 گرلز"};
+  const revDict = {};
+  for (const [en, ur] of Object.entries(dict)) {
+    if (!revDict[ur]) revDict[ur] = en;
+  }
+
+  const origTextMap = new WeakMap();
+  let ibaUrdu = false;
+  let isMutating = false;
+
+  function norm(s) {
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function translateText(str, toUrdu) {
+    const t = norm(str);
+    if (!t) return str;
+    if (toUrdu) {
+      if (dict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + dict[t] + trail;
+      }
+      return str;
+    } else {
+      if (revDict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + revDict[t] + trail;
+      }
+      return str;
+    }
+  }
+
+  function cacheInitialEnglish() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+      if (!origTextMap.has(node)) {
+        origTextMap.set(node, node.nodeValue);
+      }
+    }
+    document.querySelectorAll("option").forEach(opt => {
+      if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+    });
+    document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+      if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+    });
+  }
+
+  function applyBilingualState(isUrdu) {
+    isMutating = true;
+    try {
+      const html = document.documentElement;
+      html.lang = isUrdu ? "ur" : "en";
+      html.dir = isUrdu ? "rtl" : "ltr";
+      document.body.classList.toggle("font-urdu", isUrdu);
+      document.body.classList.toggle("font-body", !isUrdu);
+
+      document.querySelectorAll('.font-mono, input[type="date"], input[type="time"], input[type="tel"], input[type="email"], [data-ltr="true"]').forEach(el => {
+        el.setAttribute("dir", "ltr");
+      });
+
+      document.querySelectorAll(".material-symbols-outlined").forEach(icon => {
+        const t = icon.textContent.trim();
+        if (isUrdu && t === "arrow_forward") icon.textContent = "arrow_back";
+        else if (!isUrdu && t === "arrow_back") icon.textContent = "arrow_forward";
+        else if (isUrdu && t === "chevron_right") icon.textContent = "chevron_left";
+        else if (!isUrdu && t === "chevron_left") icon.textContent = "chevron_right";
+      });
+
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!parent) continue;
+        if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+        const raw = node.nodeValue;
+        if (!raw || !raw.trim()) continue;
+        const t = norm(raw);
+        if (t === "EN / اردو" || t === "IBA") continue;
+
+        if (!origTextMap.has(node)) {
+          origTextMap.set(node, raw);
+        }
+        if (isUrdu) {
+          const base = origTextMap.get(node);
+          const nextVal = dict[norm(base)] ? translateText(base, true) : translateText(raw, true);
+          if (nextVal !== raw) node.nodeValue = nextVal;
+        } else {
+          const orig = origTextMap.get(node);
+          if (revDict[t]) {
+            node.nodeValue = revDict[t];
+          } else if (orig !== undefined && !revDict[norm(orig)]) {
+            node.nodeValue = orig;
+          }
+        }
+      }
+
+      document.querySelectorAll("option").forEach(opt => {
+        if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+        const en = opt.dataset.ibaEn;
+        opt.textContent = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+
+      document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+        if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+        const en = el.dataset.ibaPh;
+        el.placeholder = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+    } finally {
+      isMutating = false;
+    }
+  }
+
+  cacheInitialEnglish();
+
+  const observer = new MutationObserver(() => {
+    if (ibaUrdu && !isMutating) {
+      applyBilingualState(true);
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  const origToggle = window.toggleLanguage;
+  window.toggleLanguage = function() {
+    ibaUrdu = !ibaUrdu;
+    if (typeof origToggle === "function") {
+      try { origToggle(); } catch (e) {}
+    }
+    applyBilingualState(ibaUrdu);
+  };
+})();
+</script>
+
+
+</body></html>

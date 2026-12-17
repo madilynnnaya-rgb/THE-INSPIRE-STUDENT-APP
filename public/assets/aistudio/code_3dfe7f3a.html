@@ -1,0 +1,680 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Public Home — The Inspire Business Academy Sadiqabad</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'navy': '#14233B',
+        'on-navy': '#FFFFFF',
+        'primary': '#2D63D8',
+        'on-primary': '#FFFFFF',
+        'primary-soft': '#EEF0FF',
+        'on-primary-soft': '#14233B',
+        'warm-gold': '#F2B544',
+        'on-warm-gold': '#14233B',
+        'warm-gold-soft': '#FFEED9',
+        'on-warm-gold-soft': '#422C00',
+        'background': '#F6F8FC',
+        'on-background': '#172033',
+        'surface': '#FFFFFF',
+        'on-surface': '#172033',
+        'surface-subtle': '#F0F4FA',
+        'on-surface-subtle': '#172033',
+        'muted': '#5B677D',
+        'border': '#E3E9F2',
+        'success': '#18865D',
+        'on-success': '#FFFFFF',
+        'success-soft': '#E7F5EF',
+        'on-success-soft': '#0E5238',
+        'warning': '#B7791F',
+        'on-warning': '#121F35',
+        'warning-soft': '#FEF5E7',
+        'on-warning-soft': '#6E470B',
+        'danger': '#C23D4B',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FDECEF',
+        'on-danger-soft': '#7A1C26',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'urdu': ['"Noto Nastaliq Urdu"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'urdu-body': ['16px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
+        'urdu-heading': ['22px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<style data-iba-urdu-css="true">
+  .font-urdu, .font-urdu body, .font-urdu input, .font-urdu textarea, .font-urdu select, .font-urdu button {
+    font-family: 'Noto Nastaliq Urdu', 'Inter', serif;
+  }
+  .font-urdu p, .font-urdu span, .font-urdu a, .font-urdu li, .font-urdu td, .font-urdu th, .font-urdu label, .font-urdu h1, .font-urdu h2, .font-urdu h3, .font-urdu h4 {
+    line-height: 2 !important;
+  }
+  .font-urdu .font-mono {
+    font-family: 'Red Hat Mono', monospace !important;
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    line-height: 1.4 !important;
+  }
+  .font-urdu .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    line-height: 1 !important;
+  }
+</style>
+</head>
+<body class="min-h-[1024px] bg-background text-on-background font-body antialiased flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared Public Header (Desktop) -->
+  <header class="bg-surface border-b border-border sticky top-0 z-30">
+    <div class="max-w-[1200px] mx-auto px-gutter-lg min-h-[72px] py-2 flex flex-wrap items-center justify-between gap-gutter-md">
+      <!-- Brand -->
+      <a href="#" class="flex items-center gap-gutter-sm shrink-0">
+        <div class="w-10 h-10 rounded-DEFAULT bg-navy text-on-navy flex items-center justify-center border border-border">
+          <span class="font-headline text-label-lg text-warm-gold">IBA</span>
+        </div>
+        <div class="flex flex-col">
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-navy leading-tight" data-i18n="brandName">The Inspire Business Academy</span>
+          <span data-design-text-token="label-sm" class="font-body text-label-sm text-muted" data-i18n="brandCity">Sadiqabad</span>
+        </div>
+      </a>
+
+      <!-- Primary Nav -->
+      <nav aria-label="Public navigation" class="hidden lg:flex items-center gap-gutter-lg">
+        <a href="#" data-design-text-token="label-lg" class="font-body text-label-lg text-primary" data-i18n="navHome">Home</a>
+        <a href="#" data-design-text-token="label-lg" class="font-body text-label-lg text-on-surface hover:text-primary transition-colors" data-i18n="navAbout">About</a>
+        <a href="#" data-design-text-token="label-lg" class="font-body text-label-lg text-on-surface hover:text-primary transition-colors" data-i18n="navCourses">Courses</a>
+        <a href="#" data-design-text-token="label-lg" class="font-body text-label-lg text-on-surface hover:text-primary transition-colors" data-i18n="navBlog">Blog &amp; Resources</a>
+        <a href="#" data-design-text-token="label-lg" class="font-body text-label-lg text-on-surface hover:text-primary transition-colors" data-i18n="navContact">Contact</a>
+      </nav>
+
+      <!-- Global Actions -->
+      <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+        <button id="lang-toggle" type="button" onclick="toggleLanguage()" class="inline-flex items-center gap-gutter-xs px-3 py-1.5 rounded-full border border-border bg-surface-subtle text-navy hover:bg-primary-soft transition-colors">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">translate</span>
+          <span data-design-text-token="label-sm" class="font-body text-label-sm">EN / اردو</span>
+        </button>
+        <a href="#" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-navy border border-border px-gutter-md py-2 rounded-DEFAULT hover:bg-surface-subtle transition-colors">
+          <span data-design-text-token="label-lg" class="font-body text-label-lg" data-i18n="btnLogin">Student Login</span>
+        </a>
+        <a href="#courses" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary px-gutter-md py-2 rounded-DEFAULT hover:bg-navy transition-colors">
+          <span data-design-text-token="label-lg" class="font-body text-label-lg" data-i18n="btnExplore">Explore Courses</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <!-- Hero Section -->
+    <section class="bg-surface border-b border-border py-section">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg grid grid-cols-12 gap-gutter-xl items-center">
+        <div class="col-span-7 flex flex-col gap-gutter-lg">
+          <div class="inline-flex items-center gap-gutter-xs bg-primary-soft text-on-primary-soft px-3 py-1 rounded-full w-fit">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">location_on</span>
+            <span data-design-text-token="label-sm" class="font-body text-label-sm" data-i18n="heroBadge">Sadiqabad, Punjab, Pakistan</span>
+          </div>
+          <h1 data-design-text-token="display-lg" class="font-headline text-display-lg text-navy text-balance" data-i18n="heroTitle">
+            Practical Digital-Skills Training for Sadiqabad Students
+          </h1>
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-muted max-w-prose text-pretty" data-i18n="heroSub">
+            Structured classroom training in freelancing, digital marketing, office automation, web and app development, and bilingual English &amp; Urdu typing—guided daily by Mr. Adeel Bhatti.
+          </p>
+          <div class="flex flex-wrap items-center gap-gutter-md">
+            <a href="#courses" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary px-gutter-lg py-3 rounded-DEFAULT hover:bg-navy transition-colors">
+              <span data-design-text-token="label-lg" class="font-body text-label-lg" data-i18n="btnExplore">Explore Courses</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+            <a href="#contact-strip" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm bg-surface text-navy border border-border px-gutter-lg py-3 rounded-DEFAULT hover:bg-surface-subtle transition-colors">
+              <span data-design-text-token="label-lg" class="font-body text-label-lg" data-i18n="btnContact">Contact Academy</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Tasteful Education/Technology Visual Panel (No fabricated campus photo) -->
+        <div class="col-span-5">
+          <div class="bg-navy text-on-navy rounded-xl p-gutter-xl border border-border flex flex-col gap-gutter-lg">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-gutter-xs bg-warm-gold text-on-warm-gold px-3 py-1 rounded-full">
+                <span data-design-text-token="label-sm" class="font-body text-label-sm">4 Fixed Batches</span>
+              </span>
+              <span class="material-symbols-outlined text-warm-gold text-[28px]" aria-hidden="true">schedule</span>
+            </div>
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between py-2 border-b border-on-navy/15">
+                <span data-design-text-token="body-md" class="font-body text-body-md">Batch 1 — Girls</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums text-warm-gold" dir="ltr">10:00 AM–12:00 PM</span>
+              </div>
+              <div class="flex items-center justify-between py-2 border-b border-on-navy/15">
+                <span data-design-text-token="body-md" class="font-body text-body-md">Batch 2 — Boys</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums text-warm-gold" dir="ltr">12:00 PM–2:00 PM</span>
+              </div>
+              <div class="flex items-center justify-between py-2 border-b border-on-navy/15">
+                <span data-design-text-token="body-md" class="font-body text-body-md">Batch 3 — Girls</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums text-warm-gold" dir="ltr">2:00 PM–4:00 PM</span>
+              </div>
+              <div class="flex items-center justify-between py-2">
+                <span data-design-text-token="body-md" class="font-body text-body-md">Batch 4 — Boys</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums text-warm-gold" dir="ltr">5:00 PM–7:00 PM</span>
+              </div>
+            </div>
+            <p data-design-text-token="label-sm" class="font-body text-label-sm text-on-navy/80">
+              Pakistan Time (PKT) · Saturday &amp; Sunday Off
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust / Details Strip -->
+    <section class="bg-surface-subtle border-b border-border py-gutter-lg">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg grid grid-cols-4 gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">pin_drop</span>
+          <div>
+            <p data-design-text-token="label-lg" class="font-body text-label-lg text-navy">Sadiqabad Campus</p>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Mehrabad, Shimla Point</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">laptop_mac</span>
+          <div>
+            <p data-design-text-token="label-lg" class="font-body text-label-lg text-navy">10 Course Tracks</p>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Practical digital skills</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">translate</span>
+          <div>
+            <p data-design-text-token="label-lg" class="font-body text-label-lg text-navy">Bilingual Learning</p>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">English &amp; اردو Nastaliq</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">trending_up</span>
+          <div>
+            <p data-design-text-token="label-lg" class="font-body text-label-lg text-navy">Daily Assessment</p>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Typing, test &amp; diary flow</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 Course Tracks Preview -->
+    <section id="courses" class="py-section">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg flex flex-col gap-gutter-xl">
+        <div class="flex items-end justify-between gap-gutter-md">
+          <div>
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-navy" data-i18n="coursesHeading">10 Main Course Tracks</h2>
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-muted">Category A — Academy curriculum including MS Office submodules.</p>
+          </div>
+          <a href="#" class="font-body text-label-lg text-primary hover:text-navy inline-flex items-center gap-gutter-xs">
+            <span data-design-text-token="label-lg">View All Courses</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-5 gap-gutter-md items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">computer</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">1. Computer Basics</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Essential computer operation &amp; file literacy.</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-primary rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">work</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">2. MS Office</h3>
+            <div class="flex flex-wrap gap-1">
+              <span class="bg-primary-soft text-on-primary-soft px-2 py-0.5 rounded-full text-label-sm">Excel</span>
+              <span class="bg-primary-soft text-on-primary-soft px-2 py-0.5 rounded-full text-label-sm">Word</span>
+              <span class="bg-primary-soft text-on-primary-soft px-2 py-0.5 rounded-full text-label-sm">PowerPoint</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">palette</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">3. Graphic Design</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Visual branding, social media &amp; print design.</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">movie_edit</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">4. Video Editing</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Storytelling, cuts, audio &amp; short-form reels.</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">code</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">5. Web Development</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Responsive websites &amp; front-end skills.</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">keyboard</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">6. Bilingual Typing &amp; Office Automation</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">10-round English &amp; Urdu typing mastery.</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">smart_display</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">7. YouTube</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Channel setup, content &amp; growth basics.</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">campaign</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">8. Facebook</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Page management &amp; digital marketing.</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">auto_awesome</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">9. AI Website Development</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Modern AI-assisted site building workflows.</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">android</span>
+            <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-navy">10. Android App Development</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-muted">Practical mobile application creation.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How Learning Works (Daily Class Sequence) -->
+    <section class="bg-surface border-y border-border py-section">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg flex flex-col gap-gutter-xl">
+        <div>
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-navy">How Learning Works</h2>
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-muted">Structured 2-hour daily class sequence across all batches.</p>
+        </div>
+        <div class="grid grid-cols-5 gap-gutter-md">
+          <div class="bg-background border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-md text-primary tabular-nums">20 min</span>
+            <h3 class="font-headline text-label-lg text-navy">1. Daily Typing Practice</h3>
+            <p class="font-body text-body-md text-muted">Alternating English &amp; Urdu Category B sessions.</p>
+          </div>
+          <div class="bg-background border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-md text-primary tabular-nums">25 min</span>
+            <h3 class="font-headline text-label-lg text-navy">2. Revision / Maghrib</h3>
+            <p class="font-body text-body-md text-muted">Revision for Batches 1–3; Maghrib prayer for Batch 4.</p>
+          </div>
+          <div class="bg-background border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-md text-primary tabular-nums">25 min</span>
+            <h3 class="font-headline text-label-lg text-navy">3. Daily Lecture Test</h3>
+            <p class="font-body text-body-md text-muted">MCQs based on the previous instructional day&#39;s lecture.</p>
+          </div>
+          <div class="bg-background border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-md text-primary tabular-nums">35 min</span>
+            <h3 class="font-headline text-label-lg text-navy">4. Live Lecture</h3>
+            <p class="font-body text-body-md text-muted">Hands-on instruction and guided practice.</p>
+          </div>
+          <div class="bg-background border border-border rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-md text-primary tabular-nums">15 min</span>
+            <h3 class="font-headline text-label-lg text-navy">5. Daily Diary</h3>
+            <p class="font-body text-body-md text-muted">Diary image upload &amp; daily learning summary.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Student Spotlights & Public Tools -->
+    <section class="py-section">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg grid grid-cols-12 gap-gutter-xl">
+        <!-- Spotlights (Consent-based / Sample Demo) -->
+        <div class="col-span-7 flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-navy">Student Spotlights</h2>
+            <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="bg-warm-gold-soft text-on-warm-gold-soft px-3 py-1 rounded-full font-body text-label-sm">Sample / Demo Preview</span>
+          </div>
+          <div class="grid grid-cols-2 gap-gutter-md">
+            <article class="bg-surface border border-border rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span class="bg-warm-gold text-on-warm-gold px-2.5 py-0.5 rounded-full font-body text-label-sm">Student of the Week</span>
+                <span class="font-mono text-mono-md text-primary tabular-nums">94.2 / 100</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-navy">Ayesha Khan (Sample)</h3>
+              <p class="font-body text-body-md text-muted">Batch 1 — Girls · Gold Tier</p>
+              <p class="font-body text-label-sm text-muted">Displayed only with explicit student consent &amp; admin approval.</p>
+            </article>
+            <article class="bg-surface border border-border rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span class="bg-primary-soft text-on-primary-soft px-2.5 py-0.5 rounded-full font-body text-label-sm">Student of the Month</span>
+                <span class="material-symbols-outlined text-muted text-[20px]" aria-hidden="true">hourglass_empty</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-navy">Pending Approval</h3>
+              <p class="font-body text-body-md text-muted">No consented honoree published for this month yet.</p>
+            </article>
+          </div>
+        </div>
+
+        <!-- Public Tools Callout -->
+        <div class="col-span-5 flex flex-col gap-gutter-md">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-navy">Public Tools</h2>
+          <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface border border-border rounded-lg p-gutter-lg hover:border-primary transition-colors flex items-center justify-between gap-gutter-md">
+            <div>
+              <h3 class="font-headline text-headline-sm text-navy">Public Typing Practice</h3>
+              <p class="font-body text-body-md text-muted">Free English &amp; Urdu practice without login.</p>
+            </div>
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">keyboard</span>
+          </a>
+          <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface border border-border rounded-lg p-gutter-lg hover:border-primary transition-colors flex items-center justify-between gap-gutter-md">
+            <div>
+              <h3 class="font-headline text-headline-sm text-navy">Verify a Certificate</h3>
+              <p class="font-body text-body-md text-muted">Check authenticity with a unique verification code.</p>
+            </div>
+            <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">verified</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Student Testimonials (Admin-Approved Only) -->
+    <section class="bg-surface border-t border-border py-section">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div>
+            <h2 class="font-headline text-headline-md text-navy">Student Testimonials &amp; Success Stories</h2>
+            <p class="font-body text-body-md text-muted">Only genuine student testimonials entered and approved by academy administration appear here.</p>
+          </div>
+          <span class="bg-surface-subtle border border-border text-navy px-3 py-1 rounded-full font-body text-label-sm">Admin-Approved Only</span>
+        </div>
+        <div class="bg-surface-subtle border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-muted text-[28px]" aria-hidden="true">rate_review</span>
+          <p class="font-headline text-label-lg text-navy">No Approved Testimonials Published Yet</p>
+          <p class="font-body text-body-md text-muted max-w-lg">Verified student feedback will appear in this section once reviewed, approved, and published by an authorized academy administrator.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact Strip -->
+    <section id="contact-strip" class="bg-navy text-on-navy py-gutter-xl">
+      <div class="max-w-[1200px] mx-auto px-gutter-lg flex items-center justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 class="font-headline text-headline-md">Ready to Visit or Ask About Admissions?</h2>
+          <p class="font-body text-body-md text-on-navy/80">
+            Main Street, Mehrabad, near National Grammar School, Shimla Point, Plus Code <span class="font-mono" dir="ltr">843F+42G</span>, Sadiqabad, Punjab, Pakistan.
+          </p>
+        </div>
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <span class="font-mono text-body-lg text-warm-gold tabular-nums" dir="ltr">+92 309 3534289</span>
+          <a href="#" class="bg-warm-gold text-on-warm-gold px-gutter-lg py-2.5 rounded-DEFAULT font-body text-label-lg hover:bg-surface transition-colors">
+            Submit Inquiry
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Shared Public Footer -->
+  <footer class="bg-surface border-t border-border py-gutter-xl">
+    <div class="max-w-[1200px] mx-auto px-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+      <div class="flex flex-col gap-gutter-xs">
+        <p class="font-headline text-label-lg text-navy">The Inspire Business Academy Sadiqabad</p>
+        <p class="font-body text-body-md text-muted">CEO / Lead Instructor: Mr. Adeel Bhatti · WhatsApp: <span dir="ltr">+92 309 3534289</span></p>
+      </div>
+      <div class="flex items-center gap-gutter-lg font-body text-label-sm text-muted">
+        <a href="https://www.instagram.com/reel/DP6IeyxlHhW/" target="_blank" rel="noopener noreferrer" class="hover:text-primary">Instagram Reel</a>
+        <span>TikTok: @the.inspire.academy.sdk</span>
+        <span>YouTube: Sadiqabad Students Digital Skills Short</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const i18n = {
+      en: {
+        brandName: "The Inspire Business Academy",
+        brandCity: "Sadiqabad",
+        navHome: "Home",
+        navAbout: "About",
+        navCourses: "Courses",
+        navBlog: "Blog & Resources",
+        navContact: "Contact",
+        btnLogin: "Student Login",
+        btnExplore: "Explore Courses",
+        btnContact: "Contact Academy",
+        heroBadge: "Sadiqabad, Punjab, Pakistan",
+        heroTitle: "Practical Digital-Skills Training for Sadiqabad Students",
+        heroSub: "Structured classroom training in freelancing, digital marketing, office automation, web and app development, and bilingual English & Urdu typing—guided daily by Mr. Adeel Bhatti.",
+        coursesHeading: "10 Main Course Tracks"
+      },
+      ur: {
+        brandName: "دی انسپائر بزنس اکیڈمی",
+        brandCity: "صادق آباد",
+        navHome: "ہوم",
+        navAbout: "تعارف",
+        navCourses: "کورسز",
+        navBlog: "بلاگ اور وسائل",
+        navContact: "رابطہ",
+        btnLogin: "طلبہ لاگ ان",
+        btnExplore: "کورسز دیکھیں",
+        btnContact: "اکیڈمی سے رابطہ",
+        heroBadge: "صادق آباد، پنجاب، پاکستان",
+        heroTitle: "صادق آباد کے طلبہ کے لیے عملی ڈیجیٹل اسکلز ٹریننگ",
+        heroSub: "فری لانسنگ، ڈیجیٹل مارکیٹنگ، آفس آٹومیشن، ویب و ایپ ڈویلپمنٹ، اور انگریزی و اردو ٹائپنگ کی باقاعدہ تربیت — جناب عدیل بھٹی کی رہنمائی میں۔",
+        coursesHeading: "۱۰ بنیادی کورس ٹریکس"
+      }
+    };
+    let currentLang = "en";
+    function toggleLanguage() {
+      currentLang = currentLang === "en" ? "ur" : "en";
+      const html = document.documentElement;
+      html.lang = currentLang;
+      html.dir = currentLang === "ur" ? "rtl" : "ltr";
+      document.body.classList.toggle("font-urdu", currentLang === "ur");
+      document.body.classList.toggle("font-body", currentLang === "en");
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (i18n[currentLang][key]) el.textContent = i18n[currentLang][key];
+      });
+    }
+  </script>
+
+<script data-iba-bilingual="true">
+(function() {
+  const dict = {", Sadiqabad, Punjab, Pakistan.": "، صادق آباد، پنجاب، پاکستان۔", "1. Computer Basics": "1. کمپیوٹر بیسکس", "1. Daily Typing Practice": "1. روزانہ ٹائپنگ پریکٹس", "10 Course Tracks": "10 کورس ٹریکس", "10 Main Course Tracks": "10 بنیادی کورس ٹریکس", "10-round English & Urdu typing mastery.": "10 راؤنڈ انگریزی اور اردو ٹائپنگ میں مہارت۔", "10. Android App Development": "10. اینڈرائیڈ ایپ ڈویلپمنٹ", "2. MS Office": "2. ایم ایس آفس", "2. Revision / Maghrib": "2. دہرائی / مغرب", "3. Daily Lecture Test": "3. روزانہ لیکچر ٹیسٹ", "3. Graphic Design": "3. گرافک ڈیزائن", "4 Fixed Batches": "4 مقررہ بیچز", "4. Live Lecture": "4. لائیو لیکچر", "4. Video Editing": "4. ویڈیو ایڈیٹنگ", "5. Daily Diary": "5. روزانہ ڈائری", "5. Web Development": "5. ویب ڈویلپمنٹ", "6. Bilingual Typing & Office Automation": "6. دو لسانی ٹائپنگ اور آفس آٹومیشن", "7. YouTube": "7. یوٹیوب", "8. Facebook": "8. فیس بک", "9. AI Website Development": "9. اے آئی ویب سائٹ ڈویلپمنٹ", "About": "تعارف", "Admin-Approved Only": "صرف ایڈمن سے منظور شدہ", "Alternating English & Urdu Category B sessions.": "باری باری انگریزی اور اردو کیٹیگری بی سیشنز۔", "Ayesha Khan (Sample)": "عائشہ خان (نمونہ)", "Batch 1 — Girls": "بیچ 1 — گرلز", "Batch 1 — Girls · Gold Tier": "بیچ 1 — گرلز · گولڈ ٹائر", "Batch 2 — Boys": "بیچ 2 — بوائز", "Batch 3 — Girls": "بیچ 3 — گرلز", "Batch 4 — Boys": "بیچ 4 — بوائز", "Bilingual Learning": "دو لسانی تعلیم", "Blog & Resources": "بلاگ اور وسائل", "CEO / Lead Instructor: Mr. Adeel Bhatti · WhatsApp:": "سی ای او / لیڈ انسٹرکٹر: جناب عدیل بھٹی · واٹس ایپ:", "Category A — Academy curriculum including MS Office submodules.": "کیٹیگری اے — ایم ایس آفس ذیلی ماڈیولز سمیت اکیڈمی کا نصاب۔", "Channel setup, content & growth basics.": "چینل سیٹ اپ، مواد اور گروتھ کی بنیادی باتیں۔", "Check authenticity with a unique verification code.": "منفرد تصدیقی کوڈ کے ذریعے صداقت کی جانچ کریں۔", "Contact": "رابطہ", "Contact Academy": "اکیڈمی سے رابطہ", "Courses": "کورسز", "Daily Assessment": "روزانہ اسسمنٹ", "Diary image upload & daily learning summary.": "ڈائری کی تصویر اپ لوڈ اور روزانہ سیکھنے کا خلاصہ۔", "Displayed only with explicit student consent & admin approval.": "صرف طالب علم کی واضح رضامندی اور ایڈمن کی منظوری سے دکھایا جاتا ہے۔", "English & اردو Nastaliq": "انگریزی اور اردو نستعلیق", "Essential computer operation & file literacy.": "بنیادی کمپیوٹر آپریشن اور فائل آگاہی۔", "Excel": "ایکسل", "Explore Courses": "کورسز دیکھیں", "Free English & Urdu practice without login.": "لاگ ان کے بغیر مفت انگریزی اور اردو مشق۔", "Hands-on instruction and guided practice.": "عملی تعلیم اور رہنمائی میں مشق۔", "Home": "ہوم", "How Learning Works": "سیکھنے کا طریقہ کار", "Instagram Reel": "انسٹاگرام ریل", "MCQs based on the previous instructional day's lecture.": "پچھلے تعلیمی دن کے لیکچر پر مبنی ایم سی کیوز۔", "Main Street, Mehrabad, near National Grammar School, Shimla Point, Plus Code": "مین اسٹریٹ، مہرآباد، نزد نیشنل گرامر اسکول، شملہ پوائنٹ، پلس کوڈ", "Mehrabad, Shimla Point": "مہرآباد، شملہ پوائنٹ", "Modern AI-assisted site building workflows.": "جدید اے آئی کی مدد سے ویب سائٹ بنانے کے طریقے۔", "No Approved Testimonials Published Yet": "ابھی تک کوئی منظور شدہ تاثر شائع نہیں ہوا", "No consented honoree published for this month yet.": "اس ماہ کے لیے ابھی تک کوئی رضامندی والا اعزاز یافتہ شائع نہیں ہوا۔", "Only genuine student testimonials entered and approved by academy administration appear here.": "یہاں صرف اکیڈمی انتظامیہ کے درج اور منظور کردہ حقیقی طلبہ کے تاثرات ظاہر ہوتے ہیں۔", "Page management & digital marketing.": "پیج مینجمنٹ اور ڈیجیٹل مارکیٹنگ۔", "Pakistan Time (PKT) · Saturday & Sunday Off": "پاکستان کا وقت (PKT) · ہفتہ اور اتوار تعطیل", "Pending Approval": "منظوری کا منتظر", "PowerPoint": "پاورپوائنٹ", "Practical Digital-Skills Training for Sadiqabad Students": "صادق آباد کے طلبہ کے لیے عملی ڈیجیٹل اسکلز کی تربیت", "Practical digital skills": "عملی ڈیجیٹل مہارتیں", "Practical mobile application creation.": "عملی موبائل ایپلیکیشن کی تیاری۔", "Public Tools": "پبلک ٹولز", "Public Typing Practice": "پبلک ٹائپنگ پریکٹس", "Ready to Visit or Ask About Admissions?": "کیا آپ وزٹ کرنے یا داخلے کے بارے میں پوچھنے کے لیے تیار ہیں؟", "Responsive websites & front-end skills.": "ریسپانسیو ویب سائٹس اور فرنٹ اینڈ مہارتیں۔", "Revision for Batches 1–3; Maghrib prayer for Batch 4.": "بیچ 1–3 کے لیے دہرائی؛ بیچ 4 کے لیے نمازِ مغرب۔", "Sadiqabad": "صادق آباد", "Sadiqabad Campus": "صادق آباد کیمپس", "Sadiqabad, Punjab, Pakistan": "صادق آباد، پنجاب، پاکستان", "Sample / Demo Preview": "نمونہ / ڈیمو پیش نظارہ", "Storytelling, cuts, audio & short-form reels.": "کہانی، کٹس، آڈیو اور شارٹ فارم ریلز۔", "Structured 2-hour daily class sequence across all batches.": "تمام بیچز میں منظم 2 گھنٹے کی روزانہ کلاس کی ترتیب۔", "Structured classroom training in freelancing, digital marketing, office automation, web and app development, and bilingual English & Urdu typing—guided daily by Mr. Adeel Bhatti.": "جناب عدیل بھٹی کی روزانہ رہنمائی میں فری لانسنگ، ڈیجیٹل مارکیٹنگ، آفس آٹومیشن، ویب و ایپ ڈویلپمنٹ اور دو لسانی انگریزی و اردو ٹائپنگ کی منظم کلاس روم تربیت۔", "Student Login": "طلبہ لاگ ان", "Student Spotlights": "نمایاں طلبہ", "Student Testimonials & Success Stories": "طلبہ کے تاثرات اور کامیابیاں", "Student of the Month": "ماہ کا بہترین طالب علم", "Student of the Week": "ہفتے کا بہترین طالب علم", "Submit Inquiry": "انکوائری جمع کریں", "The Inspire Business Academy": "دی انسپائر بزنس اکیڈمی", "The Inspire Business Academy Sadiqabad": "دی انسپائر بزنس اکیڈمی صادق آباد", "Typing, test & diary flow": "ٹائپنگ، ٹیسٹ اور ڈائری کا سلسلہ", "Verified student feedback will appear in this section once reviewed, approved, and published by an authorized academy administrator.": "طلبہ کے تصدیق شدہ تاثرات مجاز اکیڈمی ایڈمن کے جائزے، منظوری اور اشاعت کے بعد اس حصے میں ظاہر ہوں گے۔", "Verify a Certificate": "سرٹیفکیٹ کی تصدیق کریں", "View All Courses": "تمام کورسز دیکھیں", "Visual branding, social media & print design.": "بصری برانڈنگ، سوشل میڈیا اور پرنٹ ڈیزائن۔", "Word": "ورڈ", "YouTube: Sadiqabad Students Digital Skills Short": "یوٹیوب: صادق آباد کے طلبہ کی ڈیجیٹل مہارتوں کی شارٹ ویڈیو", "Copied!": "کاپی ہوگیا!", "Verifying role & session...": "کردار اور سیشن کی تصدیق ہو رہی ہے...", "2. Maghrib Prayer": "2. نمازِ مغرب", "2. Revision": "2. دہرائی", "Batch 4 — Boys (5:00 PM – 7:00 PM PKT)": "بیچ 4 — بوائز (شام 5:00 – 7:00 PKT)", "Batch 1 — Girls (10:00 AM – 12:00 PM PKT)": "بیچ 1 — گرلز (صبح 10:00 – دوپہر 12:00 PKT)", "Reserved 25-minute Maghrib prayer break for Batch 4 (Boys).": "بیچ 4 (بوائز) کے لیے 25 منٹ کا نمازِ مغرب کا وقفہ۔", "Guided review of MS Excel formulas before the Daily Test.": "روزانہ ٹیسٹ سے پہلے ایم ایس ایکسل فارمولاز کی رہنمائی میں دہرائی۔", "Super Admin": "سپر ایڈمن", "Batch Admin": "بیچ ایڈمن", "All 4 Batches (Academy-Wide)": "تمام 4 بیچز (پوری اکیڈمی)", "Super Admin · All Batches": "سپر ایڈمن · تمام بیچز", "Batch Admin · Batch 1 Girls Only": "بیچ ایڈمن · صرف بیچ 1 گرلز", "7 student accounts overdue": "7 طلبہ کے اکاؤنٹس واجب الادا ہیں", "2 Batch 1 accounts overdue": "بیچ 1 کے 2 اکاؤنٹس واجب الادا ہیں", "Batch Admin · Batch 1 Girls": "بیچ ایڈمن · بیچ 1 گرلز"};
+  const revDict = {};
+  for (const [en, ur] of Object.entries(dict)) {
+    if (!revDict[ur]) revDict[ur] = en;
+  }
+
+  const origTextMap = new WeakMap();
+  let ibaUrdu = false;
+  let isMutating = false;
+
+  function norm(s) {
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function translateText(str, toUrdu) {
+    const t = norm(str);
+    if (!t) return str;
+    if (toUrdu) {
+      if (dict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + dict[t] + trail;
+      }
+      return str;
+    } else {
+      if (revDict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + revDict[t] + trail;
+      }
+      return str;
+    }
+  }
+
+  function cacheInitialEnglish() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+      if (!origTextMap.has(node)) {
+        origTextMap.set(node, node.nodeValue);
+      }
+    }
+    document.querySelectorAll("option").forEach(opt => {
+      if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+    });
+    document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+      if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+    });
+  }
+
+  function applyBilingualState(isUrdu) {
+    isMutating = true;
+    try {
+      const html = document.documentElement;
+      html.lang = isUrdu ? "ur" : "en";
+      html.dir = isUrdu ? "rtl" : "ltr";
+      document.body.classList.toggle("font-urdu", isUrdu);
+      document.body.classList.toggle("font-body", !isUrdu);
+
+      document.querySelectorAll('.font-mono, input[type="date"], input[type="time"], input[type="tel"], input[type="email"], [data-ltr="true"]').forEach(el => {
+        el.setAttribute("dir", "ltr");
+      });
+
+      document.querySelectorAll(".material-symbols-outlined").forEach(icon => {
+        const t = icon.textContent.trim();
+        if (isUrdu && t === "arrow_forward") icon.textContent = "arrow_back";
+        else if (!isUrdu && t === "arrow_back") icon.textContent = "arrow_forward";
+        else if (isUrdu && t === "chevron_right") icon.textContent = "chevron_left";
+        else if (!isUrdu && t === "chevron_left") icon.textContent = "chevron_right";
+      });
+
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!parent) continue;
+        if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+        const raw = node.nodeValue;
+        if (!raw || !raw.trim()) continue;
+        const t = norm(raw);
+        if (t === "EN / اردو" || t === "IBA") continue;
+
+        if (!origTextMap.has(node)) {
+          origTextMap.set(node, raw);
+        }
+        if (isUrdu) {
+          const base = origTextMap.get(node);
+          const nextVal = dict[norm(base)] ? translateText(base, true) : translateText(raw, true);
+          if (nextVal !== raw) node.nodeValue = nextVal;
+        } else {
+          const orig = origTextMap.get(node);
+          if (revDict[t]) {
+            node.nodeValue = revDict[t];
+          } else if (orig !== undefined && !revDict[norm(orig)]) {
+            node.nodeValue = orig;
+          }
+        }
+      }
+
+      document.querySelectorAll("option").forEach(opt => {
+        if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+        const en = opt.dataset.ibaEn;
+        opt.textContent = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+
+      document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+        if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+        const en = el.dataset.ibaPh;
+        el.placeholder = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+    } finally {
+      isMutating = false;
+    }
+  }
+
+  cacheInitialEnglish();
+
+  const observer = new MutationObserver(() => {
+    if (ibaUrdu && !isMutating) {
+      applyBilingualState(true);
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  const origToggle = window.toggleLanguage;
+  window.toggleLanguage = function() {
+    ibaUrdu = !ibaUrdu;
+    if (typeof origToggle === "function") {
+      try { origToggle(); } catch (e) {}
+    }
+    applyBilingualState(ibaUrdu);
+  };
+})();
+</script>
+
+
+</body></html>

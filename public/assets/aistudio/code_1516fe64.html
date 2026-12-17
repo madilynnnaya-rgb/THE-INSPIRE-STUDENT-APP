@@ -1,0 +1,433 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard — The Inspire Business Academy Sadiqabad</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'navy': '#14233B',
+        'on-navy': '#FFFFFF',
+        'primary': '#2D63D8',
+        'on-primary': '#FFFFFF',
+        'primary-soft': '#EEF0FF',
+        'on-primary-soft': '#14233B',
+        'warm-gold': '#F2B544',
+        'on-warm-gold': '#14233B',
+        'warm-gold-soft': '#FFEED9',
+        'on-warm-gold-soft': '#422C00',
+        'background': '#F6F8FC',
+        'on-background': '#172033',
+        'surface': '#FFFFFF',
+        'on-surface': '#172033',
+        'surface-subtle': '#F0F4FA',
+        'on-surface-subtle': '#172033',
+        'muted': '#5B677D',
+        'border': '#E3E9F2',
+        'success': '#18865D',
+        'on-success': '#FFFFFF',
+        'success-soft': '#E7F5EF',
+        'on-success-soft': '#0E5238',
+        'warning': '#B7791F',
+        'on-warning': '#121F35',
+        'warning-soft': '#FEF5E7',
+        'on-warning-soft': '#6E470B',
+        'danger': '#C23D4B',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FDECEF',
+        'on-danger-soft': '#7A1C26',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'urdu': ['"Noto Nastaliq Urdu"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'urdu-body': ['16px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
+        'urdu-heading': ['22px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<style data-iba-urdu-css="true">
+  .font-urdu, .font-urdu body, .font-urdu input, .font-urdu textarea, .font-urdu select, .font-urdu button {
+    font-family: 'Noto Nastaliq Urdu', 'Inter', serif;
+  }
+  .font-urdu p, .font-urdu span, .font-urdu a, .font-urdu li, .font-urdu td, .font-urdu th, .font-urdu label, .font-urdu h1, .font-urdu h2, .font-urdu h3, .font-urdu h4 {
+    line-height: 2 !important;
+  }
+  .font-urdu .font-mono {
+    font-family: 'Red Hat Mono', monospace !important;
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    line-height: 1.4 !important;
+  }
+  .font-urdu .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    line-height: 1 !important;
+  }
+</style>
+</head>
+<body class="min-h-[1024px] bg-background text-on-background font-body antialiased flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared Student Portal Sidebar -->
+  <aside class="hidden lg:flex w-64 shrink-0 bg-navy text-on-navy min-h-[1024px] flex-col justify-between p-gutter-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <div class="flex items-center gap-gutter-sm px-2 py-1">
+        <div class="w-9 h-9 rounded-DEFAULT bg-warm-gold text-on-warm-gold flex items-center justify-center font-headline text-label-sm">IBA</div>
+        <div class="flex flex-col">
+          <span class="font-headline text-label-lg leading-tight">Student Portal</span>
+          <span class="font-body text-label-sm text-on-navy/70">Sadiqabad</span>
+        </div>
+      </div>
+
+      <nav aria-label="Student navigation" class="flex flex-col gap-1">
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-body text-label-lg"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span><span>Dashboard</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">today</span><span>Daily Class</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">keyboard</span><span>Typing Practice</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">quiz</span><span>Daily Tests</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">workspace_premium</span><span>Typing Course</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span><span>Learning Hub</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_note</span><span>Daily Diary</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">leaderboard</span><span>Performance</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_special</span><span>Portfolio &amp; Achievements</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span><span>Fees</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/80 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">event_available</span><span>Attendance</span></a>
+      </nav>
+    </div>
+
+    <div class="bg-on-navy/10 rounded-lg p-3 flex flex-col gap-1">
+      <p class="font-headline text-label-sm text-warm-gold">Batch 1 — Girls</p>
+      <p class="font-mono text-label-sm text-on-navy/80 tabular-nums" dir="ltr">10:00 AM – 12:00 PM PKT</p>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Utility Bar -->
+    <header class="bg-surface border-b border-border h-16 px-gutter-lg flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <h1 class="font-headline text-headline-sm text-navy" data-i18n="greeting">Assalamu Alaikum, Ayesha Khan (Sample)</h1>
+        <span class="bg-warm-gold-soft text-on-warm-gold-soft px-2.5 py-0.5 rounded-full font-body text-label-sm">Sample Data</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-mono text-label-sm text-muted tabular-nums" dir="ltr">Thu, Dec 17 · 10:42 AM PKT</span>
+        <button type="button" onclick="toggleLanguage()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-border bg-surface-subtle text-navy font-body text-label-sm">EN / اردو</button>
+        <button type="button" aria-label="Notifications" class="w-9 h-9 rounded-full border border-border flex items-center justify-center text-navy"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span></button>
+        <div class="w-9 h-9 rounded-full bg-navy text-on-navy flex items-center justify-center font-headline text-label-sm">AK</div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg max-w-[1100px]">
+      <!-- Class Status Banner -->
+      <section class="bg-navy text-on-navy rounded-xl p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="bg-success text-on-success px-2.5 py-0.5 rounded-full font-body text-label-sm">Class Active Now</span>
+            <span class="font-mono text-label-sm text-warm-gold">Batch 1 — Girls · 10:00 AM–12:00 PM</span>
+          </div>
+          <h2 class="font-headline text-headline-md">Next Block: Daily Lecture Test (25 min)</h2>
+          <p class="font-body text-body-md text-on-navy/80">Covers yesterday&#39;s lecture: MS Excel Formulas &amp; Cell Referencing (Dec 16).</p>
+        </div>
+        <a href="#" class="bg-warm-gold text-on-warm-gold px-gutter-lg py-2.5 rounded-DEFAULT font-body text-label-lg hover:bg-surface transition-colors">
+          Open Daily Class Workspace →
+        </a>
+      </section>
+
+      <!-- Today's Action Cards -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+        <article class="bg-surface border border-border rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-headline text-label-lg text-navy">Category B Typing</span>
+            <span class="bg-success-soft text-on-success-soft px-2.5 py-0.5 rounded-full text-label-sm">Completed Today</span>
+          </div>
+          <p class="font-body text-body-md text-muted">English Session · 14m 20s active · 42 WPM (96%)</p>
+          <a href="#" class="font-body text-label-lg text-primary hover:underline">View Typing History →</a>
+        </article>
+
+        <article class="bg-surface border border-primary rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-headline text-label-lg text-navy">Daily Lecture Test</span>
+            <span class="bg-primary-soft text-on-primary-soft px-2.5 py-0.5 rounded-full text-label-sm">Window Open</span>
+          </div>
+          <p class="font-body text-body-md text-muted">25 MCQs · 25 min server timer · Answer key releases 7:00 PM PKT</p>
+          <a href="#" class="font-body text-label-lg text-primary hover:underline">Start Daily Test →</a>
+        </article>
+
+        <article class="bg-surface border border-border rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-headline text-label-lg text-navy">Daily Diary</span>
+            <span class="bg-surface-subtle text-navy px-2.5 py-0.5 rounded-full text-label-sm">Opens at 11:45 AM</span>
+          </div>
+          <p class="font-body text-body-md text-muted">Upload diary photo (max 1.5 MB) &amp; short summary in final 15 min.</p>
+          <a href="#" class="font-body text-label-lg text-muted">View Past Diaries →</a>
+        </article>
+      </section>
+
+      <!-- Composite Progress + Separate English & Urdu Typing -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+        <div class="lg:col-span-7 bg-surface border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-navy">Holistic Progress &amp; Badges</h2>
+            <span class="bg-warm-gold text-on-warm-gold px-3 py-1 rounded-full font-body text-label-sm">Gold Tier (≥90%)</span>
+          </div>
+          <div class="grid grid-cols-3 gap-gutter-md">
+            <div class="bg-background border border-border rounded-lg p-gutter-md">
+              <p class="text-label-sm text-muted">Composite Score</p>
+              <p class="font-mono text-headline-md text-navy tabular-nums">94.2</p>
+            </div>
+            <div class="bg-background border border-border rounded-lg p-gutter-md">
+              <p class="text-label-sm text-muted">Typing Level (Cat A)</p>
+              <p class="font-headline text-label-lg text-primary">Level 2</p>
+              <p class="text-label-sm text-muted">24 / 30 lessons</p>
+            </div>
+            <div class="bg-background border border-border rounded-lg p-gutter-md">
+              <p class="text-label-sm text-muted">Attendance</p>
+              <p class="font-mono text-headline-md text-success tabular-nums">96%</p>
+            </div>
+          </div>
+          <!-- Separate English and Urdu Typing Metrics -->
+          <div class="grid grid-cols-2 gap-gutter-md pt-gutter-sm border-t border-border">
+            <div class="flex items-center justify-between bg-surface-subtle rounded-DEFAULT p-gutter-md">
+              <div><p class="text-label-sm text-muted">English Typing (50%)</p><p class="font-mono text-label-lg text-navy tabular-nums">42 WPM · 96%</p></div>
+              <span class="material-symbols-outlined text-primary" aria-hidden="true">keyboard</span>
+            </div>
+            <div class="flex items-center justify-between bg-surface-subtle rounded-DEFAULT p-gutter-md">
+              <div><p class="text-label-sm text-muted">Urdu Typing (50%)</p><p class="font-mono text-label-lg text-navy tabular-nums">31 WPM · 94%</p></div>
+              <span class="material-symbols-outlined text-primary" aria-hidden="true">translate</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Announcements & Upcoming Holiday -->
+        <div class="lg:col-span-5 bg-surface border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+          <h2 class="font-headline text-headline-sm text-navy">Notices &amp; Holidays</h2>
+          <div class="bg-primary-soft/60 border border-primary/20 rounded-lg p-gutter-md flex flex-col gap-1">
+            <span class="text-label-sm text-primary font-semibold">Pinned Announcement</span>
+            <p class="font-body text-body-md text-navy">Weekly assessment review will be shared with parents via WhatsApp every Friday.</p>
+          </div>
+          <div class="bg-surface-subtle border border-border rounded-lg p-gutter-md flex items-center justify-between">
+            <div>
+              <p class="font-headline text-label-lg text-navy">Upcoming Holiday</p>
+              <p class="font-body text-body-md text-muted">Quaid-e-Azam Day — Dec 25, 2026</p>
+            </div>
+            <span class="material-symbols-outlined text-primary" aria-hidden="true">event</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let lang = "en";
+    function toggleLanguage() {
+      lang = lang === "en" ? "ur" : "en";
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
+      document.body.classList.toggle("font-urdu", lang === "ur");
+      document.querySelector("[data-i18n='greeting']").textContent = lang === "ur" ? "السلام علیکم، عائشہ خان (نمونہ)" : "Assalamu Alaikum, Ayesha Khan (Sample)";
+    }
+  </script>
+
+<script data-iba-bilingual="true">
+(function() {
+  const dict = {"24 / 30 lessons": "24 / 30 اسباق", "25 MCQs · 25 min server timer · Answer key releases 7:00 PM PKT": "25 ایم سی کیوز · 25 منٹ سرور ٹائمر · جوابی کلید شام 7:00 بجے PKT پر جاری ہوگی", "Assalamu Alaikum, Ayesha Khan (Sample)": "السلام علیکم، عائشہ خان (نمونہ)", "Attendance": "حاضری", "Batch 1 — Girls": "بیچ 1 — گرلز", "Category B Typing": "کیٹیگری بی ٹائپنگ", "Class Active Now": "کلاس ابھی جاری ہے", "Completed Today": "آج مکمل", "Composite Score": "مجموعی اسکور", "Covers yesterday's lecture: MS Excel Formulas & Cell Referencing (Dec 16).": "گزشتہ لیکچر پر مبنی: ایم ایس ایکسل فارمولاز اور سیل ریفرنسنگ (16 دسمبر)۔", "Daily Class": "روزانہ کلاس", "Daily Diary": "روزانہ ڈائری", "Daily Lecture Test": "روزانہ لیکچر ٹیسٹ", "Daily Tests": "روزانہ ٹیسٹ", "Dashboard": "ڈیش بورڈ", "English Session · 14m 20s active · 42 WPM (96%)": "انگریزی سیشن · 14 منٹ 20 سیکنڈ فعال · 42 WPM (96%)", "English Typing (50%)": "انگریزی ٹائپنگ (50%)", "Fees": "فیس", "Gold Tier (≥90%)": "گولڈ ٹائر (≥90%)", "Holistic Progress & Badges": "مجموعی کارکردگی اور بیجز", "Learning Hub": "لرننگ ہب", "Level 2": "لیول 2", "Next Block: Daily Lecture Test (25 min)": "اگلا بلاک: روزانہ لیکچر ٹیسٹ (25 منٹ)", "Notices & Holidays": "اطلاعات اور تعطیلات", "Open Daily Class Workspace →": "روزانہ کلاس ورک اسپیس کھولیں ←", "Opens at 11:45 AM": "صبح 11:45 بجے کھلے گا", "Performance": "کارکردگی", "Pinned Announcement": "نمایاں اعلان", "Portfolio & Achievements": "پورٹ فولیو اور کامیابیاں", "Quaid-e-Azam Day — Dec 25, 2026": "یومِ قائداعظم — 25 دسمبر 2026", "Sadiqabad": "صادق آباد", "Sample Data": "نمونہ ڈیٹا", "Start Daily Test →": "روزانہ ٹیسٹ شروع کریں ←", "Student Portal": "طلبہ پورٹل", "Typing Course": "ٹائپنگ کورس", "Typing Level (Cat A)": "ٹائپنگ لیول (کیٹیگری اے)", "Typing Practice": "ٹائپنگ پریکٹس", "Upcoming Holiday": "آنے والی تعطیل", "Upload diary photo (max 1.5 MB) & short summary in final 15 min.": "آخری 15 منٹ میں ڈائری کی تصویر (زیادہ سے زیادہ 1.5 MB) اور مختصر خلاصہ اپ لوڈ کریں۔", "Urdu Typing (50%)": "اردو ٹائپنگ (50%)", "View Past Diaries →": "گزشتہ ڈائریاں دیکھیں ←", "View Typing History →": "ٹائپنگ ہسٹری دیکھیں ←", "Weekly assessment review will be shared with parents via WhatsApp every Friday.": "ہفتہ وار اسسمنٹ جائزہ ہر جمعہ کو والدین کے ساتھ واٹس ایپ پر شیئر کیا جائے گا۔", "Window Open": "ونڈو کھلی ہے", "Copied!": "کاپی ہوگیا!", "Verifying role & session...": "کردار اور سیشن کی تصدیق ہو رہی ہے...", "2. Maghrib Prayer": "2. نمازِ مغرب", "2. Revision": "2. دہرائی", "Batch 4 — Boys (5:00 PM – 7:00 PM PKT)": "بیچ 4 — بوائز (شام 5:00 – 7:00 PKT)", "Batch 1 — Girls (10:00 AM – 12:00 PM PKT)": "بیچ 1 — گرلز (صبح 10:00 – دوپہر 12:00 PKT)", "Reserved 25-minute Maghrib prayer break for Batch 4 (Boys).": "بیچ 4 (بوائز) کے لیے 25 منٹ کا نمازِ مغرب کا وقفہ۔", "Guided review of MS Excel formulas before the Daily Test.": "روزانہ ٹیسٹ سے پہلے ایم ایس ایکسل فارمولاز کی رہنمائی میں دہرائی۔", "Super Admin": "سپر ایڈمن", "Batch Admin": "بیچ ایڈمن", "All 4 Batches (Academy-Wide)": "تمام 4 بیچز (پوری اکیڈمی)", "Super Admin · All Batches": "سپر ایڈمن · تمام بیچز", "Batch Admin · Batch 1 Girls Only": "بیچ ایڈمن · صرف بیچ 1 گرلز", "7 student accounts overdue": "7 طلبہ کے اکاؤنٹس واجب الادا ہیں", "2 Batch 1 accounts overdue": "بیچ 1 کے 2 اکاؤنٹس واجب الادا ہیں", "Batch Admin · Batch 1 Girls": "بیچ ایڈمن · بیچ 1 گرلز"};
+  const revDict = {};
+  for (const [en, ur] of Object.entries(dict)) {
+    if (!revDict[ur]) revDict[ur] = en;
+  }
+
+  const origTextMap = new WeakMap();
+  let ibaUrdu = false;
+  let isMutating = false;
+
+  function norm(s) {
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function translateText(str, toUrdu) {
+    const t = norm(str);
+    if (!t) return str;
+    if (toUrdu) {
+      if (dict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + dict[t] + trail;
+      }
+      return str;
+    } else {
+      if (revDict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + revDict[t] + trail;
+      }
+      return str;
+    }
+  }
+
+  function cacheInitialEnglish() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+      if (!origTextMap.has(node)) {
+        origTextMap.set(node, node.nodeValue);
+      }
+    }
+    document.querySelectorAll("option").forEach(opt => {
+      if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+    });
+    document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+      if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+    });
+  }
+
+  function applyBilingualState(isUrdu) {
+    isMutating = true;
+    try {
+      const html = document.documentElement;
+      html.lang = isUrdu ? "ur" : "en";
+      html.dir = isUrdu ? "rtl" : "ltr";
+      document.body.classList.toggle("font-urdu", isUrdu);
+      document.body.classList.toggle("font-body", !isUrdu);
+
+      document.querySelectorAll('.font-mono, input[type="date"], input[type="time"], input[type="tel"], input[type="email"], [data-ltr="true"]').forEach(el => {
+        el.setAttribute("dir", "ltr");
+      });
+
+      document.querySelectorAll(".material-symbols-outlined").forEach(icon => {
+        const t = icon.textContent.trim();
+        if (isUrdu && t === "arrow_forward") icon.textContent = "arrow_back";
+        else if (!isUrdu && t === "arrow_back") icon.textContent = "arrow_forward";
+        else if (isUrdu && t === "chevron_right") icon.textContent = "chevron_left";
+        else if (!isUrdu && t === "chevron_left") icon.textContent = "chevron_right";
+      });
+
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!parent) continue;
+        if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+        const raw = node.nodeValue;
+        if (!raw || !raw.trim()) continue;
+        const t = norm(raw);
+        if (t === "EN / اردو" || t === "IBA") continue;
+
+        if (!origTextMap.has(node)) {
+          origTextMap.set(node, raw);
+        }
+        if (isUrdu) {
+          const base = origTextMap.get(node);
+          const nextVal = dict[norm(base)] ? translateText(base, true) : translateText(raw, true);
+          if (nextVal !== raw) node.nodeValue = nextVal;
+        } else {
+          const orig = origTextMap.get(node);
+          if (revDict[t]) {
+            node.nodeValue = revDict[t];
+          } else if (orig !== undefined && !revDict[norm(orig)]) {
+            node.nodeValue = orig;
+          }
+        }
+      }
+
+      document.querySelectorAll("option").forEach(opt => {
+        if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+        const en = opt.dataset.ibaEn;
+        opt.textContent = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+
+      document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+        if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+        const en = el.dataset.ibaPh;
+        el.placeholder = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+    } finally {
+      isMutating = false;
+    }
+  }
+
+  cacheInitialEnglish();
+
+  const observer = new MutationObserver(() => {
+    if (ibaUrdu && !isMutating) {
+      applyBilingualState(true);
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  const origToggle = window.toggleLanguage;
+  window.toggleLanguage = function() {
+    ibaUrdu = !ibaUrdu;
+    if (typeof origToggle === "function") {
+      try { origToggle(); } catch (e) {}
+    }
+    applyBilingualState(ibaUrdu);
+  };
+})();
+</script>
+
+
+</body></html>

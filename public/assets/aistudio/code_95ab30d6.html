@@ -1,0 +1,568 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — The Inspire Business Academy Sadiqabad</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'navy': '#14233B',
+        'on-navy': '#FFFFFF',
+        'primary': '#2D63D8',
+        'on-primary': '#FFFFFF',
+        'primary-soft': '#EEF0FF',
+        'on-primary-soft': '#14233B',
+        'warm-gold': '#F2B544',
+        'on-warm-gold': '#14233B',
+        'warm-gold-soft': '#FFEED9',
+        'on-warm-gold-soft': '#422C00',
+        'background': '#F6F8FC',
+        'on-background': '#172033',
+        'surface': '#FFFFFF',
+        'on-surface': '#172033',
+        'surface-subtle': '#F0F4FA',
+        'on-surface-subtle': '#172033',
+        'muted': '#5B677D',
+        'border': '#E3E9F2',
+        'success': '#18865D',
+        'on-success': '#FFFFFF',
+        'success-soft': '#E7F5EF',
+        'on-success-soft': '#0E5238',
+        'warning': '#B7791F',
+        'on-warning': '#121F35',
+        'warning-soft': '#FEF5E7',
+        'on-warning-soft': '#6E470B',
+        'danger': '#C23D4B',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FDECEF',
+        'on-danger-soft': '#7A1C26',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'urdu': ['"Noto Nastaliq Urdu"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'urdu-body': ['16px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
+        'urdu-heading': ['22px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<style data-iba-urdu-css="true">
+  .font-urdu, .font-urdu body, .font-urdu input, .font-urdu textarea, .font-urdu select, .font-urdu button {
+    font-family: 'Noto Nastaliq Urdu', 'Inter', serif;
+  }
+  .font-urdu p, .font-urdu span, .font-urdu a, .font-urdu li, .font-urdu td, .font-urdu th, .font-urdu label, .font-urdu h1, .font-urdu h2, .font-urdu h3, .font-urdu h4 {
+    line-height: 2 !important;
+  }
+  .font-urdu .font-mono {
+    font-family: 'Red Hat Mono', monospace !important;
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    line-height: 1.4 !important;
+  }
+  .font-urdu .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    line-height: 1 !important;
+  }
+</style>
+</head>
+<body class="min-h-[1024px] bg-background text-on-background font-body antialiased flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared Admin Panel Sidebar -->
+  <aside class="hidden lg:flex w-64 shrink-0 bg-navy text-on-navy min-h-[1024px] flex-col justify-between p-gutter-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <div class="flex items-center gap-gutter-sm px-2 py-1">
+        <div class="w-9 h-9 rounded-DEFAULT bg-warm-gold text-on-warm-gold flex items-center justify-center font-headline text-label-sm">IBA</div>
+        <div class="flex flex-col">
+          <span class="font-headline text-label-lg leading-tight">Admin Panel</span>
+          <span class="font-body text-label-sm text-on-navy/80">Sadiqabad</span>
+        </div>
+      </div>
+
+      <nav aria-label="Admin navigation" class="flex flex-col gap-1">
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-body text-label-lg"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span><span>Dashboard</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">smart_toy</span><span>AI Assistant</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">group</span><span>Students</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">event_available</span><span>Attendance &amp; Batches</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span><span>Courses &amp; Syllabus</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">quiz</span><span>Assessments</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span><span>Fees &amp; Payments</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">summarize</span><span>Reports &amp; WhatsApp</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span><span>Content &amp; Certificates</span></a>
+      </nav>
+    </div>
+
+    <div class="bg-on-navy/10 rounded-lg p-3 flex flex-col gap-1">
+      <p id="sidebar-role" class="font-headline text-label-sm text-warm-gold">Super Admin</p>
+      <p id="sidebar-scope" class="font-body text-label-sm text-on-navy/85">All 4 Batches (Academy-Wide)</p>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Utility Bar -->
+    <header class="bg-surface border-b border-border px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <h1 class="font-headline text-headline-sm text-navy" data-i18n="pageTitle">Admin Operations Dashboard</h1>
+        <span id="role-badge" class="bg-primary-soft text-on-primary-soft px-2.5 py-0.5 rounded-full font-body text-label-sm">Super Admin · All Batches</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <div class="inline-flex rounded-DEFAULT border border-border bg-surface-subtle p-0.5">
+          <button type="button" onclick="setRole(&#39;super&#39;)" id="btn-super" class="px-2.5 py-1 rounded-sm text-label-sm bg-navy text-on-navy">Super Admin</button>
+          <button type="button" onclick="setRole(&#39;batch&#39;)" id="btn-batch" class="px-2.5 py-1 rounded-sm text-label-sm text-navy">Batch Admin (B1)</button>
+        </div>
+        <span class="font-mono text-label-sm text-muted tabular-nums" dir="ltr">Thu, Dec 17 · 11:10 AM PKT</span>
+        <button type="button" onclick="toggleLanguage()" class="inline-flex items-center gap-1 px-3 min-h-10 rounded-full border border-border bg-surface-subtle text-navy font-body text-label-sm">EN / اردو</button>
+        <div class="w-9 h-9 rounded-full bg-navy text-on-navy flex items-center justify-center font-headline text-label-sm">SA</div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg max-w-[1160px]">
+      <!-- State Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm bg-surface border border-border rounded-lg px-gutter-md py-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-body text-label-sm text-muted mr-1">View state:</span>
+          <button type="button" onclick="setDashState(&#39;live&#39;)" class="dstate px-2.5 py-1 rounded-DEFAULT text-label-sm bg-navy text-on-navy" data-s="live">Live Overview</button>
+          <button type="button" onclick="setDashState(&#39;loading&#39;)" class="dstate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="loading">Loading</button>
+          <button type="button" onclick="setDashState(&#39;empty&#39;)" class="dstate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="empty">No Students</button>
+          <button type="button" onclick="setDashState(&#39;denied&#39;)" class="dstate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="denied">Out-of-Scope Denied</button>
+          <button type="button" onclick="setDashState(&#39;error&#39;)" class="dstate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle" data-s="error">Service Error</button>
+        </div>
+        <span class="font-body text-label-sm text-muted">Sample operational metrics</span>
+      </div>
+
+      <!-- Alert States -->
+      <div id="state-loading" hidden class="bg-surface border border-border rounded-lg p-gutter-lg flex items-center gap-gutter-md">
+        <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">hourglass_top</span>
+        <div>
+          <p class="font-headline text-label-lg text-navy">Loading role-scoped dashboard...</p>
+          <p class="font-body text-body-md text-muted">Verifying batch permissions and fetching live PKT class window status.</p>
+        </div>
+      </div>
+
+      <div id="state-empty" hidden class="bg-surface border border-border rounded-lg p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-muted text-[32px]" aria-hidden="true">group_off</span>
+        <h2 class="font-headline text-headline-sm text-navy">No Students Enrolled in Scope Yet</h2>
+        <p class="font-body text-body-md text-muted max-w-md">Add your first student account and assign a batch to begin tracking attendance, daily tests, and fees.</p>
+        <button type="button" class="mt-2 bg-primary text-on-primary px-gutter-lg min-h-10 rounded-DEFAULT font-body text-label-lg">Add First Student</button>
+      </div>
+
+      <div id="state-denied" hidden class="bg-danger-soft border border-danger/30 text-on-danger-soft rounded-lg p-gutter-lg flex items-start gap-gutter-sm">
+        <span class="material-symbols-outlined text-[22px] shrink-0" aria-hidden="true">gpp_bad</span>
+        <div>
+          <p class="font-headline text-label-lg">Access Denied: Out-of-Scope Batch Request</p>
+          <p class="font-body text-body-md">Batch Admin accounts cannot view or modify records outside their assigned batch (Batch 1 — Girls). This attempt was logged.</p>
+        </div>
+      </div>
+
+      <div id="state-error" hidden class="bg-warning-soft border border-warning/30 text-on-warning-soft rounded-lg p-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex items-start gap-gutter-sm">
+          <span class="material-symbols-outlined text-[22px] shrink-0" aria-hidden="true">cloud_off</span>
+          <div>
+            <p class="font-headline text-label-lg">Service Temporarily Unavailable</p>
+            <p class="font-body text-body-md">Could not refresh live attendance &amp; fee totals. Retry or check connection.</p>
+          </div>
+        </div>
+        <button type="button" onclick="setDashState(&#39;live&#39;)" class="bg-navy text-on-navy px-4 min-h-10 rounded-DEFAULT font-body text-label-sm">Retry</button>
+      </div>
+
+      <!-- Live Dashboard Content -->
+      <div id="state-live" class="flex flex-col gap-gutter-lg">
+        <!-- Quick Actions -->
+        <section class="bg-surface border border-border rounded-xl p-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+          <span class="font-headline text-label-lg text-navy">Quick Actions</span>
+          <div class="flex flex-wrap gap-gutter-sm">
+            <button type="button" class="bg-primary text-on-primary px-4 min-h-10 rounded-DEFAULT font-body text-label-lg inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>Add Student</button>
+            <button type="button" class="bg-navy text-on-navy px-4 min-h-10 rounded-DEFAULT font-body text-label-lg inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>Mark Attendance</button>
+            <button type="button" class="bg-surface-subtle border border-border text-navy px-4 min-h-10 rounded-DEFAULT font-body text-label-lg inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">quiz</span>Create Daily Test</button>
+            <button type="button" class="bg-surface-subtle border border-border text-navy px-4 min-h-10 rounded-DEFAULT font-body text-label-lg inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>Record Payment</button>
+            <button type="button" class="bg-surface-subtle border border-border text-navy px-4 min-h-10 rounded-DEFAULT font-body text-label-lg inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">summarize</span>Generate Report</button>
+          </div>
+        </section>
+
+        <!-- KPI Summary Row -->
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+          <article class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-muted">Students (Active / Inactive)</span>
+            <p id="kpi-students" class="font-headline text-headline-md text-navy tabular-nums">128 <span class="text-body-md text-muted font-normal">/ 9 inactive</span></p>
+            <span class="bg-success-soft text-on-success-soft px-2 py-0.5 rounded-full text-label-sm w-fit">+6 this month</span>
+          </article>
+
+          <article class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-muted">Today&#39;s Attendance</span>
+            <p id="kpi-attendance" class="font-headline text-headline-md text-navy tabular-nums">92.4%</p>
+            <span id="kpi-att-sub" class="font-body text-label-sm text-muted">Batch 1 active now (10:00–12:00 PKT)</span>
+          </article>
+
+          <article class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-muted">Tests &amp; Diary Pending</span>
+            <p id="kpi-tests" class="font-headline text-headline-md text-navy tabular-nums">3 tests · 14 diaries</p>
+            <span class="bg-warm-gold-soft text-on-warm-gold-soft px-2 py-0.5 rounded-full text-label-sm w-fit">Key releases 7:00 PM PKT</span>
+          </article>
+
+          <article class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-muted">Overdue Fees</span>
+            <p id="kpi-fees" class="font-headline text-headline-md text-danger tabular-nums">Rs.14500/-</p>
+            <span id="kpi-fees-sub" class="font-body text-label-sm text-muted">7 student accounts overdue</span>
+          </article>
+        </section>
+
+        <!-- Batches & Typing Activity -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+          <div class="lg:col-span-7 bg-surface border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-sm text-navy">Current Classes &amp; Batch Windows (PKT)</h2>
+              <span class="font-mono text-label-sm text-muted">Mon–Fri · Sat–Sun Off</span>
+            </div>
+            <div id="batch-list" class="flex flex-col gap-gutter-sm">
+              <div class="border border-primary bg-primary-soft/40 rounded-lg p-3 flex items-center justify-between gap-2">
+                <div>
+                  <p class="font-headline text-label-lg text-navy">Batch 1 — Girls (10:00 AM – 12:00 PM)</p>
+                  <p class="font-body text-body-md text-muted">31 / 33 present · Typing: 29 completed · Diary opens 11:45 AM</p>
+                </div>
+                <span class="bg-success-soft text-on-success-soft px-2.5 py-0.5 rounded-full text-label-sm shrink-0">Active Now</span>
+              </div>
+              <div class="batch-extra border border-border rounded-lg p-3 flex items-center justify-between gap-2">
+                <div>
+                  <p class="font-headline text-label-lg text-navy">Batch 2 — Boys (12:00 PM – 02:00 PM)</p>
+                  <p class="font-body text-body-md text-muted">34 enrolled · MS Excel Lecture Test scheduled</p>
+                </div>
+                <span class="bg-surface-subtle text-navy px-2.5 py-0.5 rounded-full text-label-sm shrink-0">Next</span>
+              </div>
+              <div class="batch-extra border border-border rounded-lg p-3 flex items-center justify-between gap-2">
+                <div>
+                  <p class="font-headline text-label-lg text-navy">Batch 3 — Girls (02:00 PM – 04:00 PM)</p>
+                  <p class="font-body text-body-md text-muted">30 enrolled · Bilingual Typing &amp; Office Automation</p>
+                </div>
+                <span class="bg-surface-subtle text-navy px-2.5 py-0.5 rounded-full text-label-sm shrink-0">Scheduled</span>
+              </div>
+              <div class="batch-extra border border-border rounded-lg p-3 flex items-center justify-between gap-2">
+                <div>
+                  <p class="font-headline text-label-lg text-navy">Batch 4 — Boys (05:00 PM – 07:00 PM)</p>
+                  <p class="font-body text-body-md text-muted">31 enrolled (Sample) · Web Development &amp; AI Website Dev</p>
+                </div>
+                <span class="bg-surface-subtle text-navy px-2.5 py-0.5 rounded-full text-label-sm shrink-0">Scheduled</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Holidays, Announcements & Typing Summary -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+            <article class="bg-surface border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+              <h2 class="font-headline text-headline-sm text-navy">Typing &amp; Diary Pulse</h2>
+              <div class="grid grid-cols-2 gap-gutter-sm">
+                <div class="bg-surface-subtle rounded-lg p-3">
+                  <span class="text-label-sm text-muted">Typing Today</span>
+                  <p class="font-headline text-headline-sm text-navy tabular-nums">94 sessions</p>
+                  <span class="text-label-sm text-on-success-soft">Avg 39 WPM · 94%</span>
+                </div>
+                <div class="bg-surface-subtle rounded-lg p-3">
+                  <span class="text-label-sm text-muted">Diary Completion</span>
+                  <p class="font-headline text-headline-sm text-navy tabular-nums">88%</p>
+                  <span class="text-label-sm text-muted">Yesterday&#39;s batches</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="bg-surface border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+              <h2 class="font-headline text-headline-sm text-navy">Upcoming Holidays &amp; Announcements</h2>
+              <ul class="flex flex-col gap-2 text-body-md">
+                <li class="flex items-center justify-between border-b border-border pb-2">
+                  <span class="text-navy">Weekend Off (Sat–Sun)</span>
+                  <span class="font-mono text-label-sm text-muted">Dec 19–20</span>
+                </li>
+                <li class="flex items-center justify-between border-b border-border pb-2">
+                  <span class="text-navy">Quaid-e-Azam Day Holiday</span>
+                  <span class="font-mono text-label-sm text-muted">Dec 25</span>
+                </li>
+                <li class="flex items-center justify-between">
+                  <span class="text-navy">Monthly Typing Assessment</span>
+                  <span class="bg-warm-gold-soft text-on-warm-gold-soft px-2 py-0.5 rounded-full text-label-sm">Notice Active</span>
+                </li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <!-- Recent Audit Activity -->
+        <section class="bg-surface border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-navy">Recent Audit Activity</h2>
+            <span class="font-body text-label-sm text-muted">Immutable log · PKT</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-border text-label-sm text-muted">
+                  <th class="py-2 pr-4">Time (PKT)</th>
+                  <th class="py-2 pr-4">Actor</th>
+                  <th class="py-2 pr-4">Scope</th>
+                  <th class="py-2">Action</th>
+                </tr>
+              </thead>
+              <tbody class="text-body-md divide-y divide-border">
+                <tr>
+                  <td class="py-2.5 pr-4 font-mono text-label-sm text-muted">10:38 AM</td>
+                  <td class="py-2.5 pr-4 text-navy">Batch Admin (B1)</td>
+                  <td class="py-2.5 pr-4 text-muted">Batch 1 — Girls</td>
+                  <td class="py-2.5 text-navy">Marked daily attendance (31 Present, 2 Absent)</td>
+                </tr>
+                <tr class="audit-extra">
+                  <td class="py-2.5 pr-4 font-mono text-label-sm text-muted">10:15 AM</td>
+                  <td class="py-2.5 pr-4 text-navy">Super Admin</td>
+                  <td class="py-2.5 pr-4 text-muted">Batch 2 — Boys</td>
+                  <td class="py-2.5 text-navy">Recorded fee payment Rs.2500/- for Hamza Tariq</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-4 font-mono text-label-sm text-muted">09:50 AM</td>
+                  <td class="py-2.5 pr-4 text-navy">Batch Admin (B1)</td>
+                  <td class="py-2.5 pr-4 text-muted">Batch 1 — Girls</td>
+                  <td class="py-2.5 text-navy">Published MS Excel Daily Lecture Test (25 MCQs)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function setRole(role) {
+      const isSuper = role === 'super';
+      document.getElementById('btn-super').className = isSuper ? 'px-2.5 py-1 rounded-sm text-label-sm bg-navy text-on-navy' : 'px-2.5 py-1 rounded-sm text-label-sm text-navy';
+      document.getElementById('btn-batch').className = !isSuper ? 'px-2.5 py-1 rounded-sm text-label-sm bg-navy text-on-navy' : 'px-2.5 py-1 rounded-sm text-label-sm text-navy';
+      document.getElementById('sidebar-role').textContent = isSuper ? 'Super Admin' : 'Batch Admin';
+      document.getElementById('sidebar-scope').textContent = isSuper ? 'All 4 Batches (Academy-Wide)' : 'Batch 1 — Girls Only';
+      document.getElementById('role-badge').textContent = isSuper ? 'Super Admin · All Batches' : 'Batch Admin · Batch 1 Girls Only';
+      document.getElementById('kpi-students').innerHTML = isSuper ? '128 <span class="text-body-md text-muted font-normal">/ 9 inactive</span>' : '33 <span class="text-body-md text-muted font-normal">/ 2 inactive</span>';
+      document.getElementById('kpi-fees').textContent = isSuper ? 'Rs.14500/-' : 'Rs.3500/-';
+      document.getElementById('kpi-fees-sub').textContent = isSuper ? '7 student accounts overdue' : '2 Batch 1 accounts overdue';
+      document.querySelectorAll('.batch-extra, .audit-extra').forEach(el => { el.hidden = !isSuper; });
+    }
+
+    function setDashState(s) {
+      ['live','loading','empty','denied','error'].forEach(id => {
+        document.getElementById('state-' + id).hidden = (id !== s);
+      });
+      document.querySelectorAll('.dstate').forEach(b => {
+        b.className = b.dataset.s === s
+          ? 'dstate px-2.5 py-1 rounded-DEFAULT text-label-sm bg-navy text-on-navy'
+          : 'dstate px-2.5 py-1 rounded-DEFAULT text-label-sm text-navy hover:bg-surface-subtle';
+      });
+    }
+
+    let isUrdu = false;
+    function toggleLanguage() {
+      isUrdu = !isUrdu;
+      document.documentElement.dir = isUrdu ? 'rtl' : 'ltr';
+      const el = document.querySelector('[data-i18n="pageTitle"]');
+      el.textContent = isUrdu ? 'ایڈمن آپریشنز ڈیش بورڈ' : 'Admin Operations Dashboard';
+      el.classList.toggle('font-urdu', isUrdu);
+    }
+  </script>
+
+<script data-iba-bilingual="true">
+(function() {
+  const dict = {"+6 this month": "اس ماہ +6", "/ 9 inactive": "/ 9 غیر فعال", "3 tests · 14 diaries": "3 ٹیسٹ · 14 ڈائریاں", "30 enrolled · Bilingual Typing & Office Automation": "30 داخل · دو لسانی ٹائپنگ اور آفس آٹومیشن", "31 / 33 present · Typing: 29 completed · Diary opens 11:45 AM": "31 / 33 حاضر · ٹائپنگ: 29 مکمل · ڈائری صبح 11:45 بجے کھلے گی", "31 enrolled (Sample) · Web Development & AI Website Dev": "31 داخل (نمونہ) · ویب ڈویلپمنٹ اور اے آئی ویب سائٹ", "34 enrolled · MS Excel Lecture Test scheduled": "34 داخل · ایم ایس ایکسل لیکچر ٹیسٹ شیڈول ہے", "7 student accounts overdue": "7 طلبہ کے اکاؤنٹس واجب الادا ہیں", "94 sessions": "94 سیشنز", "AI Assistant": "اے آئی اسسٹنٹ", "Access Denied: Out-of-Scope Batch Request": "رسائی مسترد: دائرہ اختیار سے باہر بیچ کی درخواست", "Action": "عمل", "Active Now": "ابھی فعال", "Actor": "عمل کنندہ", "Add First Student": "پہلا طالب علم شامل کریں", "Add Student": "طالب علم شامل کریں", "Add your first student account and assign a batch to begin tracking attendance, daily tests, and fees.": "حاضری، روزانہ ٹیسٹ اور فیس کا ریکارڈ شروع کرنے کے لیے اپنا پہلا طالب علم اکاؤنٹ شامل کریں اور بیچ تفویض کریں۔", "Admin Operations Dashboard": "ایڈمن آپریشنز ڈیش بورڈ", "Admin Panel": "ایڈمن پینل", "All 4 Batches (Academy-Wide)": "تمام 4 بیچز (پوری اکیڈمی)", "Assessments": "اسسمنٹس", "Attendance & Batches": "حاضری اور بیچز", "Avg 39 WPM · 94%": "اوسط 39 WPM · 94%", "Batch 1 active now (10:00–12:00 PKT)": "بیچ 1 ابھی فعال ہے (10:00–12:00 PKT)", "Batch 1 — Girls": "بیچ 1 — گرلز", "Batch 1 — Girls (10:00 AM – 12:00 PM)": "بیچ 1 — گرلز (صبح 10:00 – دوپہر 12:00)", "Batch 2 — Boys": "بیچ 2 — بوائز", "Batch 2 — Boys (12:00 PM – 02:00 PM)": "بیچ 2 — بوائز (دوپہر 12:00 – 02:00)", "Batch 3 — Girls (02:00 PM – 04:00 PM)": "بیچ 3 — گرلز (دوپہر 02:00 – شام 04:00)", "Batch 4 — Boys (05:00 PM – 07:00 PM)": "بیچ 4 — بوائز (شام 05:00 – 07:00)", "Batch Admin (B1)": "بیچ ایڈمن (B1)", "Batch Admin accounts cannot view or modify records outside their assigned batch (Batch 1 — Girls). This attempt was logged.": "بیچ ایڈمن اکاؤنٹس اپنے تفویض کردہ بیچ (بیچ 1 — گرلز) کے باہر کا ریکارڈ نہیں دیکھ سکتے اور نہ تبدیل کر سکتے ہیں۔ یہ کوشش ریکارڈ کر لی گئی۔", "Content & Certificates": "مواد اور سرٹیفکیٹس", "Could not refresh live attendance & fee totals. Retry or check connection.": "لائیو حاضری اور فیس کے کل اعداد و شمار تازہ نہیں ہو سکے۔ دوبارہ کوشش کریں یا کنکشن چیک کریں۔", "Courses & Syllabus": "کورسز اور نصاب", "Create Daily Test": "روزانہ ٹیسٹ بنائیں", "Current Classes & Batch Windows (PKT)": "موجودہ کلاسز اور بیچ اوقات (PKT)", "Dashboard": "ڈیش بورڈ", "Diary Completion": "ڈائری کی تکمیل", "Fees & Payments": "فیس اور ادائیگیاں", "Generate Report": "رپورٹ بنائیں", "Immutable log · PKT": "ناقابلِ تبدیل ریکارڈ · PKT", "Key releases 7:00 PM PKT": "کلید شام 7:00 PKT پر جاری ہوگی", "Live Overview": "لائیو جائزہ", "Loading": "لوڈ ہو رہا ہے", "Loading role-scoped dashboard...": "کردار کے مطابق ڈیش بورڈ لوڈ ہو رہا ہے...", "Mark Attendance": "حاضری لگائیں", "Marked daily attendance (31 Present, 2 Absent)": "روزانہ حاضری لگ گئی (31 حاضر، 2 غیر حاضر)", "Monthly Typing Assessment": "ماہانہ ٹائپنگ اسسمنٹ", "Next": "اگلا", "No Students": "کوئی طالب علم نہیں", "No Students Enrolled in Scope Yet": "اس دائرہ اختیار میں ابھی تک کوئی طالب علم داخل نہیں", "Notice Active": "اطلاع فعال", "Out-of-Scope Denied": "دائرہ اختیار سے باہر مسترد", "Overdue Fees": "واجب الادا فیس", "Published MS Excel Daily Lecture Test (25 MCQs)": "ایم ایس ایکسل روزانہ لیکچر ٹیسٹ (25 ایم سی کیوز) شائع ہوگیا", "Quaid-e-Azam Day Holiday": "یومِ قائداعظم کی تعطیل", "Quick Actions": "فوری اقدامات", "Recent Audit Activity": "حالیہ آڈٹ سرگرمی", "Record Payment": "ادائیگی درج کریں", "Recorded fee payment Rs.2500/- for Hamza Tariq": "حمزہ طارق کی فیس ادائیگی Rs.2500/- درج ہوگئی", "Reports & WhatsApp": "رپورٹس اور واٹس ایپ", "Retry": "دوبارہ کوشش کریں", "Sadiqabad": "صادق آباد", "Sample operational metrics": "نمونہ آپریشنل اعداد و شمار", "Scheduled": "شیڈول شدہ", "Scope": "دائرہ اختیار", "Service Error": "سروس خرابی", "Service Temporarily Unavailable": "سروس عارضی طور پر دستیاب نہیں", "Students": "طلبہ", "Students (Active / Inactive)": "طلبہ (فعال / غیر فعال)", "Super Admin": "سپر ایڈمن", "Super Admin · All Batches": "سپر ایڈمن · تمام بیچز", "Tests & Diary Pending": "ٹیسٹ اور ڈائری زیر التوا", "Time (PKT)": "وقت (PKT)", "Today's Attendance": "آج کی حاضری", "Typing & Diary Pulse": "ٹائپنگ اور ڈائری کی صورتحال", "Typing Today": "آج کی ٹائپنگ", "Upcoming Holidays & Announcements": "آنے والی تعطیلات اور اعلانات", "Verifying batch permissions and fetching live PKT class window status.": "بیچ کی اجازتوں کی تصدیق اور لائیو PKT کلاس ونڈو کی حالت حاصل کی جا رہی ہے۔", "View state:": "حالت دیکھیں:", "Weekend Off (Sat–Sun)": "ہفتہ وار تعطیل (ہفتہ–اتوار)", "Yesterday's batches": "کل کے بیچز", "Copied!": "کاپی ہوگیا!", "Verifying role & session...": "کردار اور سیشن کی تصدیق ہو رہی ہے...", "2. Maghrib Prayer": "2. نمازِ مغرب", "2. Revision": "2. دہرائی", "Batch 4 — Boys (5:00 PM – 7:00 PM PKT)": "بیچ 4 — بوائز (شام 5:00 – 7:00 PKT)", "Batch 1 — Girls (10:00 AM – 12:00 PM PKT)": "بیچ 1 — گرلز (صبح 10:00 – دوپہر 12:00 PKT)", "Reserved 25-minute Maghrib prayer break for Batch 4 (Boys).": "بیچ 4 (بوائز) کے لیے 25 منٹ کا نمازِ مغرب کا وقفہ۔", "Guided review of MS Excel formulas before the Daily Test.": "روزانہ ٹیسٹ سے پہلے ایم ایس ایکسل فارمولاز کی رہنمائی میں دہرائی۔", "Batch Admin": "بیچ ایڈمن", "Batch Admin · Batch 1 Girls Only": "بیچ ایڈمن · صرف بیچ 1 گرلز", "2 Batch 1 accounts overdue": "بیچ 1 کے 2 اکاؤنٹس واجب الادا ہیں", "Batch Admin · Batch 1 Girls": "بیچ ایڈمن · بیچ 1 گرلز"};
+  const revDict = {};
+  for (const [en, ur] of Object.entries(dict)) {
+    if (!revDict[ur]) revDict[ur] = en;
+  }
+
+  const origTextMap = new WeakMap();
+  let ibaUrdu = false;
+  let isMutating = false;
+
+  function norm(s) {
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function translateText(str, toUrdu) {
+    const t = norm(str);
+    if (!t) return str;
+    if (toUrdu) {
+      if (dict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + dict[t] + trail;
+      }
+      return str;
+    } else {
+      if (revDict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + revDict[t] + trail;
+      }
+      return str;
+    }
+  }
+
+  function cacheInitialEnglish() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+      if (!origTextMap.has(node)) {
+        origTextMap.set(node, node.nodeValue);
+      }
+    }
+    document.querySelectorAll("option").forEach(opt => {
+      if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+    });
+    document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+      if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+    });
+  }
+
+  function applyBilingualState(isUrdu) {
+    isMutating = true;
+    try {
+      const html = document.documentElement;
+      html.lang = isUrdu ? "ur" : "en";
+      html.dir = isUrdu ? "rtl" : "ltr";
+      document.body.classList.toggle("font-urdu", isUrdu);
+      document.body.classList.toggle("font-body", !isUrdu);
+
+      document.querySelectorAll('.font-mono, input[type="date"], input[type="time"], input[type="tel"], input[type="email"], [data-ltr="true"]').forEach(el => {
+        el.setAttribute("dir", "ltr");
+      });
+
+      document.querySelectorAll(".material-symbols-outlined").forEach(icon => {
+        const t = icon.textContent.trim();
+        if (isUrdu && t === "arrow_forward") icon.textContent = "arrow_back";
+        else if (!isUrdu && t === "arrow_back") icon.textContent = "arrow_forward";
+        else if (isUrdu && t === "chevron_right") icon.textContent = "chevron_left";
+        else if (!isUrdu && t === "chevron_left") icon.textContent = "chevron_right";
+      });
+
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!parent) continue;
+        if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+        const raw = node.nodeValue;
+        if (!raw || !raw.trim()) continue;
+        const t = norm(raw);
+        if (t === "EN / اردو" || t === "IBA") continue;
+
+        if (!origTextMap.has(node)) {
+          origTextMap.set(node, raw);
+        }
+        if (isUrdu) {
+          const base = origTextMap.get(node);
+          const nextVal = dict[norm(base)] ? translateText(base, true) : translateText(raw, true);
+          if (nextVal !== raw) node.nodeValue = nextVal;
+        } else {
+          const orig = origTextMap.get(node);
+          if (revDict[t]) {
+            node.nodeValue = revDict[t];
+          } else if (orig !== undefined && !revDict[norm(orig)]) {
+            node.nodeValue = orig;
+          }
+        }
+      }
+
+      document.querySelectorAll("option").forEach(opt => {
+        if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+        const en = opt.dataset.ibaEn;
+        opt.textContent = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+
+      document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+        if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+        const en = el.dataset.ibaPh;
+        el.placeholder = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+    } finally {
+      isMutating = false;
+    }
+  }
+
+  cacheInitialEnglish();
+
+  const observer = new MutationObserver(() => {
+    if (ibaUrdu && !isMutating) {
+      applyBilingualState(true);
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  const origToggle = window.toggleLanguage;
+  window.toggleLanguage = function() {
+    ibaUrdu = !ibaUrdu;
+    if (typeof origToggle === "function") {
+      try { origToggle(); } catch (e) {}
+    }
+    applyBilingualState(ibaUrdu);
+  };
+})();
+</script>
+
+
+</body></html>

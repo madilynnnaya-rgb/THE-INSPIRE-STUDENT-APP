@@ -1,0 +1,436 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Courses &amp; Syllabus Manager — The Inspire Business Academy Sadiqabad</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'navy': '#14233B',
+        'on-navy': '#FFFFFF',
+        'primary': '#2D63D8',
+        'on-primary': '#FFFFFF',
+        'primary-soft': '#EEF0FF',
+        'on-primary-soft': '#14233B',
+        'warm-gold': '#F2B544',
+        'on-warm-gold': '#14233B',
+        'warm-gold-soft': '#FFEED9',
+        'on-warm-gold-soft': '#422C00',
+        'background': '#F6F8FC',
+        'on-background': '#172033',
+        'surface': '#FFFFFF',
+        'on-surface': '#172033',
+        'surface-subtle': '#F0F4FA',
+        'on-surface-subtle': '#172033',
+        'muted': '#5B677D',
+        'border': '#E3E9F2',
+        'success': '#18865D',
+        'on-success': '#FFFFFF',
+        'success-soft': '#E7F5EF',
+        'on-success-soft': '#0E5238',
+        'warning': '#B7791F',
+        'on-warning': '#121F35',
+        'warning-soft': '#FEF5E7',
+        'on-warning-soft': '#6E470B',
+        'danger': '#C23D4B',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FDECEF',
+        'on-danger-soft': '#7A1C26',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'urdu': ['"Noto Nastaliq Urdu"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'urdu-body': ['16px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
+        'urdu-heading': ['22px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<style data-iba-urdu-css="true">
+  .font-urdu, .font-urdu body, .font-urdu input, .font-urdu textarea, .font-urdu select, .font-urdu button {
+    font-family: 'Noto Nastaliq Urdu', 'Inter', serif;
+  }
+  .font-urdu p, .font-urdu span, .font-urdu a, .font-urdu li, .font-urdu td, .font-urdu th, .font-urdu label, .font-urdu h1, .font-urdu h2, .font-urdu h3, .font-urdu h4 {
+    line-height: 2 !important;
+  }
+  .font-urdu .font-mono {
+    font-family: 'Red Hat Mono', monospace !important;
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    line-height: 1.4 !important;
+  }
+  .font-urdu .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    line-height: 1 !important;
+  }
+</style>
+</head>
+<body class="min-h-[1024px] bg-background text-on-background font-body antialiased flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared Admin Panel Sidebar -->
+  <aside class="hidden lg:flex w-64 shrink-0 bg-navy text-on-navy min-h-[1024px] flex-col justify-between p-gutter-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <div class="flex items-center gap-gutter-sm px-2 py-1">
+        <div class="w-9 h-9 rounded-DEFAULT bg-warm-gold text-on-warm-gold flex items-center justify-center font-headline text-label-sm">IBA</div>
+        <div class="flex flex-col">
+          <span class="font-headline text-label-lg leading-tight">Admin Panel</span>
+          <span class="font-body text-label-sm text-on-navy/80">Sadiqabad</span>
+        </div>
+      </div>
+
+      <nav aria-label="Admin navigation" class="flex flex-col gap-1">
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span><span>Dashboard</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">smart_toy</span><span>AI Assistant</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">group</span><span>Students</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">event_available</span><span>Attendance &amp; Batches</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-body text-label-lg"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span><span>Courses &amp; Syllabus</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">quiz</span><span>Assessments</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span><span>Fees &amp; Payments</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">summarize</span><span>Reports &amp; WhatsApp</span></a>
+        <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded-DEFAULT text-on-navy/85 hover:bg-on-navy/10 font-body text-body-md"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span><span>Content &amp; Certificates</span></a>
+      </nav>
+    </div>
+
+    <div class="bg-on-navy/10 rounded-lg p-3 flex flex-col gap-1">
+      <p class="font-headline text-label-sm text-warm-gold">Media Storage</p>
+      <p class="font-body text-label-sm text-on-navy/85">Cloudflare R2 validated uploads · 10 Public Tracks</p>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="bg-surface border-b border-border px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <h1 class="font-headline text-headline-sm text-navy" data-i18n="title">Courses &amp; Syllabus Manager</h1>
+        <span class="bg-primary-soft text-on-primary-soft px-2.5 py-0.5 rounded-full font-body text-label-sm">10 Course Tracks</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <button type="button" onclick="toggleLanguage()" class="inline-flex items-center gap-1 px-3 min-h-10 rounded-full border border-border bg-surface-subtle text-navy font-body text-label-sm">EN / اردو</button>
+        <button type="button" onclick="document.getElementById(&#39;save-msg&#39;).hidden=false" class="bg-primary text-on-primary px-4 min-h-10 rounded-DEFAULT font-body text-label-lg">Save &amp; Publish Changes</button>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-md max-w-[1200px]">
+      <!-- Manager Tabs -->
+      <div class="bg-surface border border-border rounded-xl p-2 flex flex-wrap gap-1.5" role="tablist">
+        <button type="button" role="tab" aria-selected="true" class="px-3 min-h-10 rounded-DEFAULT bg-navy text-on-navy text-label-sm font-label">Course Catalogue</button>
+        <button type="button" role="tab" aria-selected="false" class="px-3 min-h-10 rounded-DEFAULT bg-surface-subtle text-navy text-label-sm font-label">Modules (MS Office)</button>
+        <button type="button" role="tab" aria-selected="false" class="px-3 min-h-10 rounded-DEFAULT bg-surface-subtle text-navy text-label-sm font-label">Student Enrolments</button>
+        <button type="button" role="tab" aria-selected="false" class="px-3 min-h-10 rounded-DEFAULT bg-surface-subtle text-navy text-label-sm font-label">Syllabus Roadmap</button>
+        <button type="button" role="tab" aria-selected="false" class="px-3 min-h-10 rounded-DEFAULT bg-surface-subtle text-navy text-label-sm font-label">Lectures</button>
+        <button type="button" role="tab" aria-selected="false" class="px-3 min-h-10 rounded-DEFAULT bg-surface-subtle text-navy text-label-sm font-label">Sources (R2)</button>
+        <button type="button" role="tab" aria-selected="false" class="px-3 min-h-10 rounded-DEFAULT bg-surface-subtle text-navy text-label-sm font-label">Announcements</button>
+      </div>
+
+      <div id="save-msg" hidden class="bg-success-soft border border-success/30 text-on-success-soft rounded-lg p-3 text-body-md">
+        <strong>Published:</strong> Course catalogue and syllabus roadmap updated. Public course cards reflect only configured fields.
+      </div>
+
+      <!-- Separate Category B Daily System Setting Banner -->
+      <section class="bg-warm-gold-soft/70 border border-warm-gold rounded-xl p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-0.5">
+          <div class="flex items-center gap-2">
+            <span class="bg-navy text-on-navy px-2.5 py-0.5 rounded-full text-label-sm">Daily System Setting</span>
+            <h2 class="font-headline text-label-lg text-navy">Category B — Daily Typing Practice (Not an Extra Public Course)</h2>
+          </div>
+          <p class="font-body text-body-md text-on-warm-gold-soft">Configured separately from the 10 public tracks: 20-minute daily slot, 12-minute active minimum, 50/50 English &amp; Urdu split.</p>
+        </div>
+        <button type="button" class="px-4 min-h-10 rounded-DEFAULT bg-navy text-on-navy text-label-sm font-label">Configure Daily Slot</button>
+      </section>
+
+      <!-- Catalogue + Editor Split -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+        <!-- 10 Tracks List (6 cols) -->
+        <section class="lg:col-span-6 bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2">
+          <div class="flex items-center justify-between pb-2 border-b border-border">
+            <h2 class="font-headline text-label-lg text-navy">10 Public Course Tracks</h2>
+            <span class="text-label-sm text-muted">Active / Draft</span>
+          </div>
+
+          <div class="flex flex-col gap-2 text-body-md">
+            <div class="border border-primary bg-primary-soft/30 rounded-lg p-3 flex items-center justify-between">
+              <div>
+                <p class="font-headline text-label-lg text-navy">2. MS Office</p>
+                <span class="text-label-sm text-muted">Submodules: Excel · Word · PowerPoint</span>
+              </div>
+              <span class="bg-success-soft text-on-success-soft px-2 py-0.5 rounded-full text-label-sm">Published</span>
+            </div>
+
+            <div class="border border-border rounded-lg p-3 flex items-center justify-between">
+              <div>
+                <p class="font-headline text-label-lg text-navy">6. Bilingual Typing &amp; Office Automation</p>
+                <span class="text-label-sm text-primary font-label">Category A Course Track</span>
+              </div>
+              <span class="bg-success-soft text-on-success-soft px-2 py-0.5 rounded-full text-label-sm">Published</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="border border-border rounded-lg p-2.5 flex justify-between items-center"><span class="text-navy font-label text-label-sm">1. Computer Basics</span><span class="text-on-success-soft text-label-sm">Active</span></div>
+              <div class="border border-border rounded-lg p-2.5 flex justify-between items-center"><span class="text-navy font-label text-label-sm">3. Graphic Design</span><span class="text-on-success-soft text-label-sm">Active</span></div>
+              <div class="border border-border rounded-lg p-2.5 flex justify-between items-center"><span class="text-navy font-label text-label-sm">4. Video Editing</span><span class="text-on-success-soft text-label-sm">Active</span></div>
+              <div class="border border-border rounded-lg p-2.5 flex justify-between items-center"><span class="text-navy font-label text-label-sm">5. Web Development</span><span class="text-on-success-soft text-label-sm">Active</span></div>
+              <div class="border border-border rounded-lg p-2.5 flex justify-between items-center"><span class="text-navy font-label text-label-sm">7. YouTube</span><span class="text-on-success-soft text-label-sm">Active</span></div>
+              <div class="border border-border rounded-lg p-2.5 flex justify-between items-center"><span class="text-navy font-label text-label-sm">8. Facebook</span><span class="text-on-success-soft text-label-sm">Active</span></div>
+              <div class="border border-border rounded-lg p-2.5 flex justify-between items-center"><span class="text-navy font-label text-label-sm">9. AI Website Development</span><span class="text-on-success-soft text-label-sm">Active</span></div>
+              <div class="border border-border rounded-lg p-2.5 flex justify-between items-center"><span class="text-navy font-label text-label-sm">10. Android App Development</span><span class="text-on-success-soft text-label-sm">Active</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Editor & Public Card Preview (6 cols) -->
+        <section class="lg:col-span-6 bg-surface border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-label-lg text-navy">Edit Track: MS Office</h2>
+            <span class="bg-warning-soft text-on-warning-soft px-2.5 py-0.5 rounded-full text-label-sm">Unsaved Draft</span>
+          </div>
+
+          <label class="flex flex-col gap-1">
+            <span class="text-label-sm text-navy font-label">Public Course Description</span>
+            <textarea rows="3" class="rounded-DEFAULT border border-border text-body-md p-2.5">Practical office productivity training across MS Excel spreadsheets &amp; formulas, MS Word professional formatting, and MS PowerPoint presentations.</textarea>
+          </label>
+
+          <div class="grid grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-label-sm text-navy font-label">Today&#39;s Lecture Title</span>
+              <input type="text" value="Excel VLOOKUP &amp; Cell Referencing" class="min-h-10 rounded-DEFAULT border border-border px-3 text-body-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-label-sm text-navy font-label">Lecture Date (PKT)</span>
+              <input type="date" value="2026-12-17" class="min-h-10 rounded-DEFAULT border border-border px-3 font-mono text-body-md">
+            </label>
+          </div>
+
+          <div class="bg-surface-subtle border border-border rounded-lg p-3 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-headline text-label-sm text-navy">Public Course Card Preview</span>
+              <span class="text-label-sm text-muted">Omits unconfigured fee/duration</span>
+            </div>
+            <p class="font-headline text-label-lg text-navy">MS Office (Excel, Word, PowerPoint)</p>
+            <p class="text-body-md text-muted">Practical office productivity training across MS Excel, MS Word, and MS PowerPoint.</p>
+          </div>
+
+          <div class="flex items-center justify-between border-t border-border pt-3">
+            <span class="text-label-sm text-muted">Resources upload to Cloudflare R2 (server-validated)</span>
+            <button type="button" class="px-3 min-h-10 rounded-DEFAULT border border-border bg-surface-subtle text-navy text-label-sm font-label">Upload Resource</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let isUrdu = false;
+    function toggleLanguage() {
+      isUrdu = !isUrdu;
+      document.documentElement.dir = isUrdu ? 'rtl' : 'ltr';
+      const el = document.querySelector('[data-i18n="title"]');
+      el.textContent = isUrdu ? 'کورسز اور نصاب مینیجر' : 'Courses & Syllabus Manager';
+      el.classList.toggle('font-urdu', isUrdu);
+    }
+  </script>
+
+<script data-iba-bilingual="true">
+(function() {
+  const dict = {"1. Computer Basics": "1. کمپیوٹر بیسکس", "10 Course Tracks": "10 کورس ٹریکس", "10 Public Course Tracks": "10 پبلک کورس ٹریکس", "10. Android App Development": "10. اینڈرائیڈ ایپ ڈویلپمنٹ", "2. MS Office": "2. ایم ایس آفس", "3. Graphic Design": "3. گرافک ڈیزائن", "4. Video Editing": "4. ویڈیو ایڈیٹنگ", "5. Web Development": "5. ویب ڈویلپمنٹ", "6. Bilingual Typing & Office Automation": "6. دو لسانی ٹائپنگ اور آفس آٹومیشن", "7. YouTube": "7. یوٹیوب", "8. Facebook": "8. فیس بک", "9. AI Website Development": "9. اے آئی ویب سائٹ ڈویلپمنٹ", "AI Assistant": "اے آئی اسسٹنٹ", "Active": "فعال", "Active / Draft": "فعال / ڈرافٹ", "Admin Panel": "ایڈمن پینل", "Announcements": "اعلانات", "Assessments": "اسسمنٹس", "Attendance & Batches": "حاضری اور بیچز", "Category A Course Track": "کیٹیگری اے کورس ٹریک", "Category B — Daily Typing Practice (Not an Extra Public Course)": "کیٹیگری بی — روزانہ ٹائپنگ مشق (اضافی پبلک کورس نہیں)", "Cloudflare R2 validated uploads · 10 Public Tracks": "کلاؤڈ فلیئر R2 سے تصدیق شدہ اپ لوڈز · 10 پبلک ٹریکس", "Configure Daily Slot": "روزانہ سلاٹ مقرر کریں", "Configured separately from the 10 public tracks: 20-minute daily slot, 12-minute active minimum, 50/50 English & Urdu split.": "10 پبلک ٹریکس سے الگ مقرر کردہ: 20 منٹ کا روزانہ سلاٹ، کم از کم 12 منٹ فعال مشق، 50/50 انگریزی اور اردو تقسیم۔", "Content & Certificates": "مواد اور سرٹیفکیٹس", "Course Catalogue": "کورس کیٹلاگ", "Course catalogue and syllabus roadmap updated. Public course cards reflect only configured fields.": "کورس کیٹلاگ اور نصاب روڈ میپ اپ ڈیٹ ہوگیا۔ پبلک کورس کارڈز صرف مقررہ تفصیلات دکھاتے ہیں۔", "Courses & Syllabus": "کورسز اور نصاب", "Courses & Syllabus Manager": "کورسز اور نصاب مینیجر", "Daily System Setting": "روزانہ سسٹم کی ترتیب", "Dashboard": "ڈیش بورڈ", "Edit Track: MS Office": "ٹریک میں ترمیم: ایم ایس آفس", "Fees & Payments": "فیس اور ادائیگیاں", "Lecture Date (PKT)": "لیکچر کی تاریخ (PKT)", "Lectures": "لیکچرز", "Media Storage": "میڈیا اسٹوریج", "Modules (MS Office)": "ماڈیولز (ایم ایس آفس)", "Practical office productivity training across MS Excel spreadsheets & formulas, MS Word professional formatting, and MS PowerPoint presentations.": "ایم ایس ایکسل اسپریڈشیٹس و فارمولاز، ایم ایس ورڈ پروفیشنل فارمیٹنگ اور ایم ایس پاورپوائنٹ پریزنٹیشنز میں عملی دفتری تربیت۔", "Public Course Description": "پبلک کورس کی تفصیل", "Published": "شائع شدہ", "Published:": "شائع شدہ:", "Reports & WhatsApp": "رپورٹس اور واٹس ایپ", "Sadiqabad": "صادق آباد", "Save & Publish Changes": "تبدیلیاں محفوظ اور شائع کریں", "Sources (R2)": "ذرائع (R2)", "Student Enrolments": "طلبہ کے داخلے", "Students": "طلبہ", "Submodules: Excel · Word · PowerPoint": "ذیلی ماڈیولز: ایکسل · ورڈ · پاورپوائنٹ", "Syllabus Roadmap": "نصاب کا روڈ میپ", "Today's Lecture Title": "آج کے لیکچر کا عنوان", "Unsaved Draft": "غیر محفوظ مسودہ", "Copied!": "کاپی ہوگیا!", "Verifying role & session...": "کردار اور سیشن کی تصدیق ہو رہی ہے...", "2. Maghrib Prayer": "2. نمازِ مغرب", "2. Revision": "2. دہرائی", "Batch 4 — Boys (5:00 PM – 7:00 PM PKT)": "بیچ 4 — بوائز (شام 5:00 – 7:00 PKT)", "Batch 1 — Girls (10:00 AM – 12:00 PM PKT)": "بیچ 1 — گرلز (صبح 10:00 – دوپہر 12:00 PKT)", "Reserved 25-minute Maghrib prayer break for Batch 4 (Boys).": "بیچ 4 (بوائز) کے لیے 25 منٹ کا نمازِ مغرب کا وقفہ۔", "Guided review of MS Excel formulas before the Daily Test.": "روزانہ ٹیسٹ سے پہلے ایم ایس ایکسل فارمولاز کی رہنمائی میں دہرائی۔", "Super Admin": "سپر ایڈمن", "Batch Admin": "بیچ ایڈمن", "All 4 Batches (Academy-Wide)": "تمام 4 بیچز (پوری اکیڈمی)", "Super Admin · All Batches": "سپر ایڈمن · تمام بیچز", "Batch Admin · Batch 1 Girls Only": "بیچ ایڈمن · صرف بیچ 1 گرلز", "7 student accounts overdue": "7 طلبہ کے اکاؤنٹس واجب الادا ہیں", "2 Batch 1 accounts overdue": "بیچ 1 کے 2 اکاؤنٹس واجب الادا ہیں", "Batch Admin · Batch 1 Girls": "بیچ ایڈمن · بیچ 1 گرلز"};
+  const revDict = {};
+  for (const [en, ur] of Object.entries(dict)) {
+    if (!revDict[ur]) revDict[ur] = en;
+  }
+
+  const origTextMap = new WeakMap();
+  let ibaUrdu = false;
+  let isMutating = false;
+
+  function norm(s) {
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function translateText(str, toUrdu) {
+    const t = norm(str);
+    if (!t) return str;
+    if (toUrdu) {
+      if (dict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + dict[t] + trail;
+      }
+      return str;
+    } else {
+      if (revDict[t]) {
+        const lead = str.match(/^\s*/)[0];
+        const trail = str.match(/\s*$/)[0];
+        return lead + revDict[t] + trail;
+      }
+      return str;
+    }
+  }
+
+  function cacheInitialEnglish() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+      if (!origTextMap.has(node)) {
+        origTextMap.set(node, node.nodeValue);
+      }
+    }
+    document.querySelectorAll("option").forEach(opt => {
+      if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+    });
+    document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+      if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+    });
+  }
+
+  function applyBilingualState(isUrdu) {
+    isMutating = true;
+    try {
+      const html = document.documentElement;
+      html.lang = isUrdu ? "ur" : "en";
+      html.dir = isUrdu ? "rtl" : "ltr";
+      document.body.classList.toggle("font-urdu", isUrdu);
+      document.body.classList.toggle("font-body", !isUrdu);
+
+      document.querySelectorAll('.font-mono, input[type="date"], input[type="time"], input[type="tel"], input[type="email"], [data-ltr="true"]').forEach(el => {
+        el.setAttribute("dir", "ltr");
+      });
+
+      document.querySelectorAll(".material-symbols-outlined").forEach(icon => {
+        const t = icon.textContent.trim();
+        if (isUrdu && t === "arrow_forward") icon.textContent = "arrow_back";
+        else if (!isUrdu && t === "arrow_back") icon.textContent = "arrow_forward";
+        else if (isUrdu && t === "chevron_right") icon.textContent = "chevron_left";
+        else if (!isUrdu && t === "chevron_left") icon.textContent = "chevron_right";
+      });
+
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!parent) continue;
+        if (parent.closest("script, style, .material-symbols-outlined, .font-mono")) continue;
+        const raw = node.nodeValue;
+        if (!raw || !raw.trim()) continue;
+        const t = norm(raw);
+        if (t === "EN / اردو" || t === "IBA") continue;
+
+        if (!origTextMap.has(node)) {
+          origTextMap.set(node, raw);
+        }
+        if (isUrdu) {
+          const base = origTextMap.get(node);
+          const nextVal = dict[norm(base)] ? translateText(base, true) : translateText(raw, true);
+          if (nextVal !== raw) node.nodeValue = nextVal;
+        } else {
+          const orig = origTextMap.get(node);
+          if (revDict[t]) {
+            node.nodeValue = revDict[t];
+          } else if (orig !== undefined && !revDict[norm(orig)]) {
+            node.nodeValue = orig;
+          }
+        }
+      }
+
+      document.querySelectorAll("option").forEach(opt => {
+        if (opt.dataset.ibaEn === undefined) opt.dataset.ibaEn = opt.textContent;
+        const en = opt.dataset.ibaEn;
+        opt.textContent = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+
+      document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(el => {
+        if (el.dataset.ibaPh === undefined) el.dataset.ibaPh = el.placeholder;
+        const en = el.dataset.ibaPh;
+        el.placeholder = isUrdu ? (dict[norm(en)] || en) : en;
+      });
+    } finally {
+      isMutating = false;
+    }
+  }
+
+  cacheInitialEnglish();
+
+  const observer = new MutationObserver(() => {
+    if (ibaUrdu && !isMutating) {
+      applyBilingualState(true);
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  const origToggle = window.toggleLanguage;
+  window.toggleLanguage = function() {
+    ibaUrdu = !ibaUrdu;
+    if (typeof origToggle === "function") {
+      try { origToggle(); } catch (e) {}
+    }
+    applyBilingualState(ibaUrdu);
+  };
+})();
+</script>
+
+
+</body></html>

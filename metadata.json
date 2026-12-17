@@ -1,0 +1,6 @@
+{
+  "name": "The Inspire Business Academy — Sadiqabad",
+  "description": "Bilingual (English & Urdu RTL) public academy portal, student daily learning & typing workspace, and role-scoped administration system for The Inspire Business Academy Sadiqabad.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
