@@ -597,7 +597,7 @@ async function studentLearning(ctx: Ctx) {
       externalVideoUrl:x.external_video_url??"",dateStr:x.instructional_date,
       courseId:courseId(courseById.get(x.course_id)?.slug??""),submodule:moduleById.get(x.module_id)?.name_en??"",
     })),
-    announcements:(announcements.data??[]).map((x:any)=>({id:x.id,title:x.title_en,body:x.body_en,pinned:Boolean(x.is_pinned),createdAt:x.created_at,batchId:x.batch_id??"ALL"})),
+    announcements:await Promise.all((announcements.data??[]).map(async(x:any)=>({id:x.id,title:x.title_en,body:x.body_en,pinned:Boolean(x.is_pinned),createdAt:x.created_at,batchId:await batchName(x.batch_id)}))),
   };
 }
 async function getTypingEligibility(ctx: Ctx) {
@@ -668,6 +668,7 @@ async function studentDailyTest(ctx: Ctx) {
   if(testError) throw testError;
   const test=tests?.[0];
   if(!test) return {pkt:now,keysReleased:false,test:null,activeSession:null,attempt:null};
+  const {data:sourceLecture}=test.lecture_id?await admin.from("lectures").select("instructional_date").eq("id",test.lecture_id).maybeSingle():{data:null};
   const {data:attempt,error:attemptError}=await admin.from("daily_test_attempts").select("*").eq("daily_test_id",test.id).eq("student_id",ctx.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(attemptError) throw attemptError;
   const keysReleased=new Date(test.answer_release_at).getTime()<=Date.now();
@@ -731,7 +732,7 @@ async function studentDailyTest(ctx: Ctx) {
     pkt:now,keysReleased,
     test:{
       id:test.id,title:test.title_en??"Daily Lecture Test",dateStr:test.scheduled_for_date,
-      lectureSourceDate:test.scheduled_for_date,questionCount:test.question_count,
+      lectureSourceDate:sourceLecture?.instructional_date??test.scheduled_for_date,questionCount:test.question_count,
       questions,
     },
     activeSession,attempt:mappedAttempt,
