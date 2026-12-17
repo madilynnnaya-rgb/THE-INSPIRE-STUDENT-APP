@@ -22,7 +22,7 @@ Last verified: 2026-12-18 (UTC / PKT project timezone)
 - Seeded academy data: 4 batches, 10 courses, 3 course modules.
 - Supabase Edge Function `iba-api` is ACTIVE at version 41; `verify_jwt=false` because the handler validates user JWTs itself and accepts anonymous calls through the publishable `apikey` header.
 - Owner Auth user `theinspirebusinessacademy@gmail.com` already existed and was email-confirmed. It had a password hash but no prior sign-in and no academy profile.
-- The matching profile has now been created and verified: `super_admin`, `active`, full name `Mr. Adeel Bhatti`. The existing Auth password was not changed.
+- The matching profile has now been created and verified: `super_admin`, `active`, full name `Mr. Adeel Bhatti`. The existing Auth password was not changed. A `super_admin.bootstrap.completed` event was appended through `record_admin_audit`, and its hash-chain entry was verified.
 - `academy_bootstrap` now contains the owner's email and a claimed timestamp. The public first-admin claim path is therefore consumed.
 - GitHub commits for the API authentication repair:
   - Worker: `af2ef739e75427754e4ee5162ce4804d1e051988`
