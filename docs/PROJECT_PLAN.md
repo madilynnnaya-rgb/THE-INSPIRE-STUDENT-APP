@@ -1,0 +1,121 @@
+# The Inspire Business Academy — Project Plan
+
+Last reviewed: 2026-12-18
+Repository: https://github.com/madilynnnaya-rgb/THE-INSPIRE-STUDENT-APP
+Production branch: main
+Supabase project: THE INSPIRE STUDENT APP (dtdlnwfztuwciqoxdimn)
+Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages.dev)
+
+> This file is the active project checklist. A box is checked only when the stated work has actually been verified. “Deployed” and “production verified” are tracked separately. Do not store secrets, passwords, tokens, or private keys here.
+
+## 1. Initial audit
+
+- [x] Confirm GitHub repository, default branch, and write access.
+- [x] Inspect repository tree and core application files.
+- [x] Inspect package scripts, Vite/PWA configuration, and environment-variable template.
+- [x] Inspect the Supabase project status, public schema, migration history, extensions, and security findings.
+- [x] Inspect Cloudflare Pages project, connected GitHub branch, latest deployment result, environment-variable configuration, Workers, and R2 buckets.
+- [x] Record the current architecture gaps below.
+
+## 2. Current verified baseline
+
+- [x] GitHub repository exists and main is the production branch.
+- [x] Cloudflare Pages is connected to this repository and main.
+- [x] Cloudflare reports the latest Pages build and deploy stages as successful for the inspected commit.
+- [x] Supabase project is ACTIVE_HEALTHY.
+- [x] Existing academy schema migration file is present in GitHub at supabase/migrations/0001_initial_schema.sql.
+- [x] React + TypeScript + Vite frontend and PWA plugin configuration are present.
+- [x] Academy rules and the six project documents are present in public/assets/aistudio/.
+
+### Verified blockers / gaps (do not treat as completed)
+
+- [ ] Supabase application schema is not installed: public currently has no application tables and migration history is empty.
+- [ ] Supabase has a public.rls_auto_enable() SECURITY DEFINER event-trigger function flagged by the security advisor; inspect and restrict direct execution safely.
+- [ ] The migration file enables RLS on only a subset of tables and currently defines only a small set of policies; review and complete least-privilege policies before applying it.
+- [ ] Frontend authentication currently calls the local /api contract; no Supabase client integration was found in the inspected source.
+- [ ] Root server.ts is an Express development server using an in-memory createStore(); it is not a durable production database backend.
+- [ ] worker/index.ts is only a partial API gateway: most /api/* routes return HTTP 501 and private-media GET checks only for a Bearer header, not a verified Supabase user/role.
+- [ ] Cloudflare Pages reports uses_functions: false; no Pages Functions are currently deployed.
+- [ ] Cloudflare Pages production and preview environment-variable maps are empty.
+- [ ] Cloudflare account currently has no R2 buckets.
+- [ ] No standalone Cloudflare Worker scripts were listed during the audit.
+- [ ] Root wrangler.jsonc is empty (0 bytes), so no Worker entry point, static-assets binding, or R2 bindings are configured.
+- [ ] No npm lockfile was found in the repository tree; create and commit a reproducible package-lock.json.
+- [ ] Production behavior has not yet been manually tested against a live database or authenticated user.
+
+## 3. Safe implementation plan
+
+### A. Repository and deployment foundation
+
+- [ ] Read and reconcile all six project documents against the actual source code.
+- [ ] Add docs/PROJECT_WORKING_RULES.md, docs/NEW_CHAT_HANDOFF.md, and PROJECT_ROADMAP.md.
+- [ ] Confirm package manager / Node version; create and commit package-lock.json.
+- [ ] Configure a real Cloudflare deployment entry point and SPA asset fallback without breaking the existing UI.
+- [ ] Keep all secrets out of GitHub and browser bundles.
+- [ ] Add automated CI for lint/typecheck, tests, and production build.
+- [ ] Verify Cloudflare deployment against the exact main commit after each release.
+
+### B. Supabase database and security
+
+- [ ] Review the full initial migration and correct schema/policy gaps before applying it.
+- [ ] Restrict direct execution of privileged helper/event-trigger functions while preserving required database behavior.
+- [ ] Apply the reviewed schema to the existing Supabase project (do not create another project).
+- [ ] Verify all tables, foreign keys, indexes, seed rows, and migration history.
+- [ ] Enable RLS on every exposed application table.
+- [ ] Add and test role-aware policies for Super Admin, four isolated Batch Admin scopes, Student, and public read-only content.
+- [ ] Keep answer keys, private student data, fees, attendance details, diary media, and private portfolio items inaccessible to unauthorized clients.
+- [ ] Verify database advisors after schema/policy changes.
+- [ ] Configure Supabase Auth account provisioning and secure activation/password reset; never expose stored passwords.
+- [ ] Generate and commit current TypeScript database types.
+
+### C. Cloudflare R2 and media
+
+- [ ] Create separate private and public R2 buckets.
+- [ ] Configure CORS/lifecycle only as required by the verified application flows.
+- [ ] Bind R2 buckets to the production Worker/API.
+- [ ] Implement upload/download/delete authorization using a verified Supabase JWT and server-side role/batch scope.
+- [ ] Validate file size, MIME type and magic bytes; use purpose-specific limits and private-by-default storage.
+- [ ] Store only R2 object keys and media metadata in Supabase; do not use Supabase Storage.
+- [ ] Verify private and public access behavior and ensure no public listing of private objects.
+
+### D. Production API and frontend integration
+
+- [ ] Replace the in-memory development store as the production data source with Supabase-backed operations.
+- [ ] Implement the API contract used by the existing React screens, or migrate callers consistently to a secure Supabase/RPC/Worker contract.
+- [ ] Implement login/bootstrap, admin provisioning, activation/reset, logout, and session validation.
+- [ ] Implement public content, courses, inquiries, certificate verification, and Turnstile verification.
+- [ ] Implement student dashboard, class schedule, attendance read-only view, daily typing, typing-course rounds, daily lecture tests, diary, learning resources, portfolio, performance, fees, and certificates.
+- [ ] Implement admin student/batch management, attendance, courses/syllabus, assessments, fees, reports, content, certificates, and AI proposal approval.
+- [ ] Enforce server-authoritative PKT timing, typing/test integrity, answer-key release, batch isolation, and ranking calculations.
+- [ ] Implement manual WhatsApp message/report preparation; no WhatsApp API auto-send.
+- [ ] Ensure AI is Admin-Panel-only and never performs a database mutation without an explicit admin approval step.
+
+### E. PWA, privacy, SEO, and quality
+
+- [ ] Verify all manifest icons and offline assets exist and load.
+- [ ] Ensure PWA never caches private/admin/auth/API data.
+- [ ] Verify English default, complete Urdu translation, Nastaliq font, and RTL layout.
+- [ ] Verify responsive layouts against the approved Stitch UI on mobile and desktop.
+- [ ] Add metadata, canonical URLs, sitemap, robots rules, structured data, and local academy SEO where appropriate.
+- [ ] Run lint/typecheck, unit/integration tests, security checks, and production build.
+- [ ] Verify R2 upload/view/delete, auth/RLS isolation, public certificate verification, Turnstile, and PWA install.
+- [ ] Verify the production site against the exact deployed commit.
+- [ ] Obtain owner manual acceptance; do not mark it complete until confirmed.
+
+## 4. Change-control rules
+
+- Work directly on GitHub main; do not create pull requests for routine project changes.
+- Keep commits focused and use clear commit messages.
+- Inspect current code, schema, policies, callers, and deployment configuration before changing them.
+- Never overwrite or delete existing Supabase data without a clear warning and explicit approval.
+- Never expose service-role/secret keys in frontend code, GitHub, logs, or chat.
+- Preserve the approved Stitch design unless a change is necessary and documented.
+- Mark tasks complete only after verification. Track implemented, automated checks, CI, deployed, production verified, and owner manual acceptance separately.
+
+## 5. Current next actions
+
+1. Review the complete migration and correct RLS/function security before any schema deployment.
+2. Inspect and document all existing API routes and their data dependencies.
+3. Establish the production Cloudflare API/runtime architecture; the current Pages deployment is static-only.
+4. Create the two R2 buckets and wire them only after the production Worker/API design is settled.
+5. Implement and verify the Supabase-backed production data layer.
