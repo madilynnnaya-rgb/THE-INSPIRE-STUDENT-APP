@@ -1040,12 +1040,12 @@ Deno.serve(async (req: Request) => {
     }
     if(path==="/api/inquiries"&&method==="POST") {
       const body=await req.json().catch(()=>({}));
-      const secret=Deno.env.get("TURNSTILE_SECRET_KEY");
-      if(!secret) return fail("Admissions form is temporarily unavailable until anti-spam verification is configured.",503,origin);
-      const token=String(body.turnstileToken??"");
-      const verify=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({secret,response:token,remoteip:req.headers.get("cf-connecting-ip")??undefined})});
-      const result=await verify.json();
-      if(!result.success) return fail("Please complete the security verification and try again.",400,origin);
+      const workerSecret=req.headers.get("x-iba-worker-secret")??"";
+      const workerHash=await textHash(workerSecret);
+      const {data:expectedSecret}=await admin.from("internal_worker_secrets").select("secret_hash").eq("name","cloudflare-pages-worker").eq("is_active",true).maybeSingle();
+      if(!expectedSecret||workerHash!==expectedSecret.secret_hash||req.headers.get("x-iba-turnstile-verified")!=="true") {
+        return fail("Admissions verification failed. Please refresh the page and try again.",403,origin);
+      }
       const courseSlug=String(body.courseInterest??"");
       const {data:course}=await admin.from("courses").select("id").eq("slug",courseSlug).maybeSingle();
       const {data:batch}=await admin.from("batches").select("id").eq("sort_order",Number(String(body.preferredBatch??"").replace("BATCH_",""))).maybeSingle();
