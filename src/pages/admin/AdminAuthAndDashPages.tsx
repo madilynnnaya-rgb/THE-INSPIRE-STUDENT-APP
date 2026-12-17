@@ -15,9 +15,8 @@ export const AdminLoginPage: React.FC = () => {
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [claimPassword, setClaimPassword] = useState('');
-  const [alsoEnableSamples, setAlsoEnableSamples] = useState(true);
-  const [samplePassword, setSamplePassword] = useState('');
+  const [claimEmail, setClaimEmail] = useState('');
+  const [claimMessage, setClaimMessage] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -50,29 +49,19 @@ export const AdminLoginPage: React.FC = () => {
   const handleClaimAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (alsoEnableSamples && samplePassword.length < 8) {
-      setError('Sample preview password must be at least 8 characters when enabled.');
-      return;
-    }
+    setClaimMessage('');
     setLoading(true);
     try {
       const res = await fetch('/api/auth/claim-admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          password: claimPassword,
-          alsoEnableSampleBatchAndStudents: alsoEnableSamples,
-          samplePassword: alsoEnableSamples ? samplePassword : undefined,
-        }),
+        body: JSON.stringify({ email: claimEmail.trim().toLowerCase() }),
       });
-      const data = (await res.json()) as { token?: string; user?: AuthUser; error?: string };
-      if (!res.ok || !data.token || !data.user) {
-        throw new Error(data.error || 'Could not claim Super Admin workspace.');
-      }
-      setSession(data.token, data.user);
-      navigate('/admin');
+      const data = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not send the Super Admin invitation.');
+      setClaimMessage(data.message || 'A secure invitation has been sent to the academy owner email.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Workspace claim failed.');
+      setError(err instanceof Error ? err.message : 'Workspace invitation failed.');
     } finally {
       setLoading(false);
     }
@@ -183,65 +172,29 @@ export const AdminLoginPage: React.FC = () => {
         ) : needsSuperAdminClaim ? (
           <form onSubmit={(e) => void handleClaimAdmin(e)} className="flex flex-col gap-gutter-md">
             <div className="bg-primary-soft border border-primary/20 rounded-lg p-3 text-body-md text-navy">
-              {t(
-                'Set the initial Super Admin password for Mr. Adeel Bhatti (superadmin@inspireacademy.local). This one-time setup locks once claimed.'
-              )}
+              {t('The first Super Admin invitation is restricted to the academy owner email configured for this project. No demo students or sample admin accounts will be created.')}
             </div>
             <label className="flex flex-col gap-1">
-              <span className="text-label-lg text-navy">{t('Super Admin Password (min 8 chars)')}</span>
-              <div className="flex gap-2">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={8}
-                  value={claimPassword}
-                  onChange={(e) => setClaimPassword(e.target.value)}
-                  placeholder="Choose a strong password"
-                  className="flex-1 min-h-[44px] rounded-DEFAULT border border-border px-3"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="px-3 min-h-[44px] rounded-DEFAULT border border-border bg-surface-subtle text-label-sm text-navy"
-                >
-                  {showPassword ? t('Hide') : t('Show')}
-                </button>
-              </div>
-            </label>
-            <label className="flex items-start gap-2 text-body-md text-navy cursor-pointer">
+              <span className="text-label-lg text-navy">{t('Academy Owner Email')}</span>
               <input
-                type="checkbox"
-                checked={alsoEnableSamples}
-                onChange={(e) => setAlsoEnableSamples(e.target.checked)}
-                className="mt-1"
+                type="email"
+                required
+                autoComplete="email"
+                dir="ltr"
+                value={claimEmail}
+                onChange={(e) => setClaimEmail(e.target.value)}
+                placeholder="Enter the verified owner email"
+                className="min-h-[44px] rounded-DEFAULT border border-border px-3"
               />
-              <span>
-                {t(
-                  'Also initialize sample Batch 1 Admin (batch1.admin@inspireacademy.local) & sample student accounts (e.g. IBA-B1-001) with chosen preview password'
-                )}
-              </span>
             </label>
-            {alsoEnableSamples && (
-              <label className="flex flex-col gap-1">
-                <span className="text-label-lg text-navy">{t('Sample Preview Password (min 8 chars)')}</span>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={8}
-                  value={samplePassword}
-                  onChange={(e) => setSamplePassword(e.target.value)}
-                  placeholder="Choose sample preview password"
-                  className="min-h-[44px] rounded-DEFAULT border border-border px-3"
-                />
-              </label>
-            )}
+            {claimMessage && <div className="bg-success-soft text-on-success-soft rounded-DEFAULT p-3">{claimMessage}</div>}
             {error && <div className="bg-danger-soft text-on-danger-soft rounded-DEFAULT p-3">{error}</div>}
             <button
               type="submit"
               disabled={loading}
               className="w-full min-h-[44px] bg-primary text-on-primary rounded-DEFAULT font-body text-label-lg hover:bg-navy"
             >
-              {loading ? t('Configuring...') : t('Claim Super Admin & Enter Dashboard')}
+              {loading ? t('Sending secure invitation...') : t('Send Super Admin Invitation')}
             </button>
           </form>
         ) : (
