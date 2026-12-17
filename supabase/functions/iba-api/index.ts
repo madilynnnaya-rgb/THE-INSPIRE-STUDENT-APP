@@ -186,7 +186,7 @@ async function enrichStudent(profile: any) {
     completedCatARounds:completedRounds,catAQualifyingLessons:0,typingCourseLevel:completedRounds.length?Math.max(...completedRounds):0,
     compositeScore:Number(ranking?.composite_score??0),
     compositeBreakdown:{
-      total:Number(ranking?.composite_score??0),typingComponent:Number(ranking?.typing_score??0),
+      total:Number(ranking?.composite_score??0),typingComponent:Number((Number(ranking?.typing_score??0)*0.35).toFixed(2)),
       testsAndDiaryComponent:Number((Number(ranking?.tests_score??0)*0.3+Number(ranking?.diary_score??0)*0.1).toFixed(2)),
       attendanceAndPunctualityComponent:Number((Number(ranking?.attendance_score??0)*0.15+Number(ranking?.punctuality_score??0)*0.1).toFixed(2)),
     },
@@ -1618,17 +1618,35 @@ Deno.serve(async (req: Request) => {
       if(path==="/api/student/learning"&&method==="GET") return json(await studentLearning(c),200,origin);
       if(path==="/api/student/diary"&&method==="GET") return json(await studentDiary(c),200,origin);
       if(path==="/api/student/performance"&&method==="GET") {
-        const {data}=await admin.from("ranking_snapshots").select("*").order("computed_at",{ascending:false}).limit(100);
-        const {data:b}=await admin.from("batches").select("*").order("sort_order");
-        const allowed=ctx.profile.role==="super_admin"?null:ctx.profile.assigned_batch_id;
-        const snapshots=(data??[]).filter((x:any)=>!allowed||x.batch_id===allowed);
-        const leaderboard=[];
-        for(const row of snapshots) {
-          const {data:p}=await admin.from("profiles").select("full_name,student_code").eq("id",row.student_id).maybeSingle();
-          const {data:bt}=await admin.from("batches").select("sort_order").eq("id",row.batch_id).maybeSingle();
-          leaderboard.push({studentId:row.student_id,studentName:p?.full_name??"",rollNo:p?.student_code??"",batchId:bt?uiBatchId(bt.sort_order):"",compositeScore:Number(row.composite_score),typingScore:Number(row.typing_score),testsScore:Number(row.tests_score),diaryScore:Number(row.diary_score),attendanceScore:Number(row.attendance_score),punctualityScore:Number(row.punctuality_score)});
+        const {data:snapshots}=await admin.from("ranking_snapshots").select("*").eq("period_kind","course_cycle").order("computed_at",{ascending:false}).limit(500);
+        const latestByStudent=new Map<string,any>();
+        for(const row of snapshots??[]) if(!latestByStudent.has(row.student_id)) latestByStudent.set(row.student_id,row);
+        const ranked=[];
+        for(const [studentId,row] of latestByStudent) {
+          const {data:p}=await admin.from("profiles").select("full_name,student_code,assigned_batch_id").eq("id",studentId).eq("role","student").eq("account_status","active").maybeSingle();
+          if(!p) continue;
+          const {data:b}=p.assigned_batch_id?await admin.from("batches").select("sort_order").eq("id",p.assigned_batch_id).maybeSingle():{data:null};
+          const {data:badge}=await admin.from("student_badges").select("tier").eq("student_id",studentId).eq("badge_kind","overall_mastery").order("created_at",{ascending:false}).limit(1).maybeSingle();
+          ranked.push({studentId,fullName:p.full_name,batchId:b?uiBatchId(b.sort_order):"",compositeScore:Number(row.composite_score??0),masteryBadge:badge?.tier??"None",snapshot:row});
         }
-        return json({leaderboard},200,origin);
+        ranked.sort((a:any,b:any)=>b.compositeScore-a.compositeScore);
+        const leaderboard=ranked.map((x:any,i:number)=>({rank:i+1,studentId:x.studentId,fullName:x.fullName,batchId:x.batchId,compositeScore:x.compositeScore,masteryBadge:x.masteryBadge,isCurrentUser:x.studentId===c.user.id}));
+        const myIndex=ranked.findIndex((x:any)=>x.studentId===c.user.id);
+        const mySnapshot=myIndex>=0?ranked[myIndex].snapshot:null;
+        const enriched=await enrichStudent(c.profile);
+        const typing=Number(mySnapshot?.typing_score??0),tests=Number(mySnapshot?.tests_score??0),diary=Number(mySnapshot?.diary_score??0),attendance=Number(mySnapshot?.attendance_score??0),punctuality=Number(mySnapshot?.punctuality_score??0);
+        const me={
+          rank:myIndex>=0?myIndex+1:0,compositeScore:Number(mySnapshot?.composite_score??0),
+          compositeBreakdown:{
+            typingComponent:Number((typing*0.35).toFixed(2)),
+            testsAndDiaryComponent:Number((tests*0.30+diary*0.10).toFixed(2)),
+            attendanceAndPunctualityComponent:Number((attendance*0.15+punctuality*0.10).toFixed(2)),
+          },
+          masteryBadge:enriched.masteryBadge,englishWpm:enriched.englishWpm,urduWpm:enriched.urduWpm,
+          dailyTestAvgPct:tests||enriched.dailyTestAvgPct,diaryCompletionPct:diary||enriched.diaryCompletionPct,
+          attendancePct:attendance||enriched.attendancePct,
+        };
+        return json({me,leaderboard},200,origin);
       }
       if(path==="/api/student/portfolio"&&method==="GET") return json(await studentPortfolio(c),200,origin);
       if(path==="/api/student/fees"&&method==="GET") return json(await studentFees(c),200,origin);
