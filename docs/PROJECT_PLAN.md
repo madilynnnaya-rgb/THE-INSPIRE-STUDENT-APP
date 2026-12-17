@@ -29,9 +29,9 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 
 ### Verified blockers / gaps (do not treat as completed)
 
-- [ ] Supabase application schema is not installed: public currently has no application tables and migration history is empty.
+- [x] Applied and verified two Supabase migrations: 43 public application tables, 43 RLS-enabled tables, 43 covered tables, 4 batches, 10 courses, and 3 MS Office modules.
 - [x] Revoked EXECUTE on public.rls_auto_enable() from PUBLIC, anon, and authenticated while keeping its ensure_rls event trigger enabled; verified all three roles cannot execute it directly and Supabase security advisor returned no findings.
-- [ ] The migration explicitly enables RLS on a subset of tables; the existing enabled ensure_rls event trigger should auto-enable RLS on newly created public tables. Verify actual RLS coverage after migration. The migration currently defines only 8 explicit policies for 44 tables, so least-privilege policy coverage must be completed before application data is exposed.
+- [x] Verified RLS is enabled on all 43 public tables and every table has at least one policy. Browser roles have SELECT-only grants; no authenticated INSERT/UPDATE privileges on application tables. Answer-key tables have explicit deny policies.
 - [ ] Frontend authentication currently calls the local /api contract; no Supabase client integration was found in the inspected source.
 - [ ] Root server.ts is an Express development server using an in-memory createStore(); it is not a durable production database backend.
 - [ ] worker/index.ts is only a partial API gateway: most /api/* routes return HTTP 501 and private-media GET checks only for a Bearer header, not a verified Supabase user/role.
@@ -57,14 +57,14 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 
 ### B. Supabase database and security
 
-- [ ] Review the full initial migration and correct schema/policy gaps before applying it.
+- [x] Reviewed and hardened the initial migration; added private SECURITY DEFINER helper functions with fixed empty search_path, complete scoped read policies, browser read-only grants, answer-key denial, and FK indexes.
 - [x] Restrict direct execution of the existing RLS auto-enable event-trigger function while preserving its enabled event trigger; post-change security advisor returned no findings. (Other migration helper functions still need review.)
-- [ ] Apply the reviewed schema to the existing Supabase project (do not create another project).
-- [ ] Verify all tables, foreign keys, indexes, seed rows, and migration history.
-- [ ] Enable RLS on every exposed application table.
-- [ ] Add and test role-aware policies for Super Admin, four isolated Batch Admin scopes, Student, and public read-only content.
+- [x] Applied initial schema and RLS cleanup migrations to the existing Supabase project; migration history verified.
+- [x] Verified 43 tables, four batches, ten courses, three MS Office modules, two migration records, and zero public FK constraints missing a covering index.
+- [x] RLS enabled on all 43 public application tables.
+- [x] Added 43 scoped policies across all 43 tables, including public published-content reads, self/assigned-batch reads, and answer-key restrictions. Live student-vs-batch-admin policy tests remain pending until safe synthetic auth fixtures are created.
 - [ ] Keep answer keys, private student data, fees, attendance details, diary media, and private portfolio items inaccessible to unauthorized clients.
-- [ ] Verify database advisors after schema/policy changes.
+- [x] Supabase security advisor reports no security findings. Performance advisor currently reports unused indexes on the newly-created empty schema; expected before workload data exists. FK-index advisor now reports zero missing FK indexes.
 - [ ] Configure Supabase Auth account provisioning and secure activation/password reset; never expose stored passwords.
 - [ ] Generate and commit current TypeScript database types.
 
