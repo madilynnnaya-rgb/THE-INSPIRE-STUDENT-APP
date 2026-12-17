@@ -22,7 +22,7 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 ## 1. Repository and release engineering
 
 - [x] Inspect existing React + TypeScript + Vite application and project configuration.
-- [ ] Verify package install, TypeScript lint, production build and domain unit tests.
+- [ ] Verify package install, TypeScript lint, and domain unit tests. (Cloudflare Pages production build itself has passed.)
 - [ ] Add/verify CI workflow that runs lint, tests and build on every push.
 - [x] Confirm Cloudflare Pages build command (`npm run build`), output directory (`dist`), GitHub `main` integration and Pages Functions target.
 - [ ] Ensure no secrets or service-role credentials are committed to Git.
@@ -35,6 +35,7 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [x] Apply migration 0010: course metadata and announcement pinning.
 - [x] Apply migration 0011: blog course and testimonial course/batch metadata.
 - [x] Apply migration 0012: remove duplicate academy holiday index.
+- [x] Apply migration 0013: private academy settings and schedule preview mode.
 - [ ] Review all tables, constraints, foreign keys, indexes and RLS policies against the six project documents.
 - [ ] Verify Super Admin, Batch Admin and Student RLS boundaries using real JWTs.
 - [ ] Verify bootstrap owner allowlist and first Super Admin provisioning.
@@ -89,20 +90,20 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
 ## 6. Student Portal
 
-- [ ] Verify secure login and account activation/reset.
+- [ ] Verify secure login and account activation/reset (blocked until first Super Admin owner email is configured).
 - [ ] Verify dashboard, profile and assigned-batch timetable.
-- [ ] Verify course enrolments, syllabus, lectures, sources and announcements.
+- [ ] Verify course enrolments, syllabus, lectures, sources and announcements (student response contracts aligned; live authenticated test pending).
 - [ ] Verify attendance is read-only for students.
 - [ ] Verify typing practice, English/Urdu alternation, 12-minute active requirement, WPM/accuracy and history.
 - [ ] Verify daily tests (20–40 MCQs, 25 minutes, randomized batch-safe questions and answer-key release after final batch closes).
-- [ ] Verify diary image submission and review status.
+- [ ] Verify diary image submission and review status (media metadata response contracts aligned; live upload/review test pending).
 - [ ] Verify fee history and installments are read-only.
 - [ ] Verify portfolio, certificates, achievements, leaderboard and progress records.
 - [ ] Verify PWA install/offline behavior without caching private data.
 
 ## 7. Admin Panel
 
-- [ ] Verify Super Admin access and all four isolated Batch Admin scopes.
+- [ ] Verify Super Admin access and all four isolated Batch Admin scopes (blocked until first Super Admin owner email is configured).
 - [ ] Verify student provisioning, activation/reset and deactivate/reactivate.
 - [ ] Verify attendance marking, in/out time, late minutes and holidays.
 - [ ] Verify course/module/syllabus/lecture management.
@@ -112,7 +113,7 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [ ] Verify fee plans, installments, manual payments, receipts and void audit.
 - [ ] Verify six PDF reports and WhatsApp message preparation (admin manually sends).
 - [ ] Verify certificates, consent-based showcase, testimonials, blog and site content.
-- [ ] Verify AI Admin Assistant is admin-only and previews/asks confirmation before every database mutation.
+- [ ] Implement AI proposal generation, approve/reject endpoints and action execution. Workers AI is available but model usage is billable; no inference request has been made pending explicit cost approval.
 
 ## 8. Academy rules and acceptance
 
@@ -128,11 +129,11 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
 ## Known findings / current notes
 
-1. Supabase project is `ACTIVE_HEALTHY`; `iba-api` is ACTIVE (version 34 at last check).
-2. Supabase advisor reported one duplicate index; migration 0012 removed it and the follow-up Supabase checks returned no findings.
-3. Pages Functions are enabled in the successful deployment. A malformed media route regex and a future compatibility date were fixed; the Pages deployment for commit `c1966a37f60f75f0fdbefdc1610570d9cbffc39b` completed successfully. A subsequent environment-variable patch means a fresh deployment is still required to test those values in the runtime.
-4. Cloudflare Pages currently has only the `pages.dev` hostname; no custom domain is attached. Production plain-text API/site variables have been added. Secret values remain masked and must be validated by runtime checks; never write secrets into Git.
-5. Cloudflare production build and deployment succeeded after the two fixes, but local TypeScript lint, automated test suite, live API/auth/media workflows and production acceptance have not yet been verified.
+1. Supabase project is `ACTIVE_HEALTHY`; `iba-api` is ACTIVE (version 40 at last check).
+2. Supabase has 14 applied migrations, all 48 public tables have RLS enabled, and latest security/performance/health checks returned no findings.
+3. Pages Functions are enabled. The latest Pages deployment for commit `f9fdc99db31712da94cfccba81e45e5f63e8ccc4` completed successfully; build logs confirm Worker compilation and asset publication.
+4. Both R2 buckets are present and bound. Public runtime variables are now declared in `wrangler.jsonc`; Turnstile's public site key is supplied via `.env.production`. Required secret names exist in Pages config but their values are masked; runtime health/auth/Turnstile verification remains pending. Only `pages.dev` is attached; no custom domain is configured.
+5. Student learning, portfolio, diary, typing-course, admin dashboard and admin content API response contracts have been aligned with the current frontend. Category A server grading exists, but no 10-round question bank is seeded and no admin JSON import UI/API is complete. Local type-check, automated tests and live browser workflows remain unverified.
 
 ## Change log
 
@@ -142,5 +143,8 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - 2026-12-18: Follow-up Supabase security/performance/health checks returned no issues; all listed public tables have RLS enabled.
 - 2026-12-18: Verified both R2 buckets exist and are bound in Cloudflare Pages production config.
 - 2026-12-18: Fixed malformed `/api/media/:id` route regex and unsupported future compatibility date; Cloudflare Pages build and deployment succeeded on commit `c1966a37f60f75f0fdbefdc1610570d9cbffc39b`.
-- 2026-12-18: Added production plain-text Supabase URL/publishable key, app origin and Turnstile site key; redeployment and runtime checks remain pending.
+- 2026-12-18: Declared Supabase URL/publishable key, app origin and Turnstile site key in Wrangler runtime vars; added the public Turnstile key in `.env.production`.
+- 2026-12-18: Added private `academy_settings` table and admin-only schedule preview setting.
+- 2026-12-18: Deployed `iba-api` through version 40; added server-side grading for 10-question typing-course rounds and corrected student/admin response mappings.
+- 2026-12-18: Latest Cloudflare Pages deployment succeeded on commit `f9fdc99db31712da94cfccba81e45e5f63e8ccc4`; Worker compiled and assets published.
 - 2026-12-18: Found `academy_bootstrap` has no owner allowlist row. First Super Admin invitation is blocked until the academy owner's email is configured.
