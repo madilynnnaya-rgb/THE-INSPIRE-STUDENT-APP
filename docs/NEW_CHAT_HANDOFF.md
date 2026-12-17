@@ -17,7 +17,7 @@ Last verified: 2026-12-18 (UTC / PKT project timezone)
 ## Current verified state
 
 - Supabase project is `ACTIVE_HEALTHY`.
-- Supabase migration registry contains 14 applied migrations (latest timestamp `20261217212229`).
+- Supabase migration registry contains 15 applied migrations (latest timestamp `20261217214719`).
 - Supabase has 48 public tables and RLS is enabled on all 48.
 - Seeded academy data: 4 batches, 10 courses, 3 course modules.
 - Supabase Edge Function `iba-api` is ACTIVE at version 41; `verify_jwt=false` because the handler validates user JWTs itself and accepts anonymous calls through the publishable `apikey` header.
@@ -27,15 +27,15 @@ Last verified: 2026-12-18 (UTC / PKT project timezone)
 - GitHub commits for the API authentication repair:
   - Worker: `af2ef739e75427754e4ee5162ce4804d1e051988`
   - Edge Function source: `048607ac27136c1ac9e4f411e252b33c80192c22`
-- Cloudflare Pages deployment for commit `048607ac27136c1ac9e4f411e252b33c80192c22` was queued at the last control-plane check; final build/deploy status must be rechecked.
-- Cloudflare production and preview still show empty secrets for `IBA_WORKER_SHARED_SECRET`, `TURNSTILE_SECRET_KEY`, and the now-obsolete `SUPABASE_ANON_JWT`. The Worker no longer requires `SUPABASE_ANON_JWT`; the other two remain required for admissions verification and media completion.
-- Supabase Security Advisor currently reports one warning: leaked-password protection is disabled.
+- Cloudflare Pages build/deploy for commit `048607ac27136c1ac9e4f411e252b33c80192c22` completed successfully. The later migration-file commit `10e76ed4ad6ecedfd357e575b92ba0766838ef3d` was queued at the last check; recheck the newest deployment.
+- Cloudflare production and preview still show empty secrets for `IBA_WORKER_SHARED_SECRET` and `TURNSTILE_SECRET_KEY`. The empty `SUPABASE_ANON_JWT` variable is now obsolete; the Worker no longer requires it.
+- Supabase Security Advisor reports leaked-password protection disabled. Performance advisor's six missing-FK-index findings were fixed in migration `20261217214719`; 104 remaining unused-index notices are INFO-only and expected before workload exists.
 - No successful owner sign-in, real student/admin journey, R2 upload lifecycle, or live production API journey has yet been verified.
 
 ## Architecture and implementation gaps
 
 - Audit every frontend `apiFetch` call against the deployed `iba-api` route/response contract; several admin CRUD operations remain incomplete or return 501.
-- R2 upload currently validates declared MIME and magic bytes, but mandatory image resize/re-encode/compression and "processed image must be smaller" behavior still need implementation and tests.
+- All current UI image upload call sites use `src/lib/media.ts`, which resizes to a purpose-specific max edge, re-encodes to WebP, and blocks if the processed image is not smaller. Worker independently checks WebP MIME/magic bytes; add automated coverage and consider stronger server-side dimension enforcement.
 - Configure `IBA_WORKER_SHARED_SECRET` identically in Cloudflare Pages and the Supabase `internal_worker_secrets` hash record. Configure the Turnstile secret in Cloudflare Pages.
 - Review Supabase Auth settings and enable leaked-password protection.
 - Resolve duplicate migration filename prefixes in the repository carefully; do not rewrite applied migration history.
@@ -66,3 +66,9 @@ Last verified: 2026-12-18 (UTC / PKT project timezone)
 4. Complete Cloudflare secrets for `IBA_WORKER_SHARED_SECRET` and `TURNSTILE_SECRET_KEY`.
 5. Continue API contract tests, mandatory image processing, role-isolation tests, and remaining Admin/Student workflows.
 6. Update root `PLAN.md`, this handoff, and roadmap after each verified milestone.
+
+
+## Database follow-up
+
+- Added and applied `20261217214719_add_missing_foreign_key_indexes`; verified all six expected indexes.
+- The performance advisor no longer reports unindexed foreign keys. Do not remove the remaining INFO-only unused indexes until production workload is available.
