@@ -177,7 +177,16 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [ ] Enable Supabase Auth leaked-password protection; the security advisor currently reports it disabled.
 - [ ] Verify owner login manually. The existing Auth user has a password hash but has never successfully signed in; do not reset or replace the password without the owner's request.
 - [x] Added and applied migration `20261217214719_add_missing_foreign_key_indexes.sql` to create the six missing FK indexes reported by the advisor; verified all six indexes exist and the unindexed-FK lint cleared.
+- [x] Added and applied migration `20261217214719_add_missing_foreign_key_indexes.sql` to create the six missing FK indexes reported by the advisor; verified all six indexes exist and the unindexed-FK lint cleared.
 - [ ] Continue API route contract, media compression, synthetic role-isolation and full acceptance testing.
+
+
+## Database performance follow-up (2026-12-18)
+
+- [x] Applied migration `20261217214719_add_missing_foreign_key_indexes` and committed the matching file at `supabase/migrations/20261217214719_add_missing_foreign_key_indexes.sql`.
+- [x] Verified six new indexes: academy_settings.updated_by; account_activation_tokens.created_by and user_id; blog_posts.course_id; testimonials.batch_id and course_id.
+- [x] Re-ran the performance advisor: the missing-FK-index lint is cleared. Remaining 104 unused-index notices are informational on a database with almost no workload; do not drop indexes until real usage data exists.
+- [x] Re-verified 48/48 public tables have RLS enabled.
 
 
 ## Database performance follow-up (2026-12-18)
