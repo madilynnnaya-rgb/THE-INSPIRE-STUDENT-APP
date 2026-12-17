@@ -920,7 +920,8 @@ export const AdminContentPage: React.FC = () => {
   const [tBatch, setTBatch] = useState<BatchId>('BATCH_1');
   const [tCourse, setTCourse] = useState('MS Office');
   const [tQuote, setTQuote] = useState('');
-  const [publishNow, setPublishNow] = useState(true);
+  const [publishNow, setPublishNow] = useState(false);
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
 
   // Showcase award
   const [awardType, setAwardType] = useState<'student_of_week' | 'student_of_month'>('student_of_week');
@@ -1009,11 +1010,13 @@ export const AdminContentPage: React.FC = () => {
           courseTitle: tCourse,
           quote: tQuote,
           publishNow,
+          consentConfirmed,
         }),
       });
       setMsg(publishNow ? 'Genuine testimonial published to Public Home!' : 'Testimonial saved as draft.');
       setTName('');
       setTQuote('');
+      setConsentConfirmed(false);
       load();
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Could not save testimonial.');
@@ -1164,6 +1167,10 @@ export const AdminContentPage: React.FC = () => {
               onChange={(e) => setCredentialTitle(e.target.value)}
               className="min-h-10 rounded-DEFAULT border border-border px-3"
             />
+            <label className="md:col-span-3 flex items-center gap-2 text-body-sm text-navy">
+              <input type="checkbox" checked={consentConfirmed} onChange={(e) => setConsentConfirmed(e.target.checked)} />
+              <span>{t('I confirm the student has explicitly consented to public use of this testimonial.')}</span>
+            </label>
             <button type="submit" className="min-h-10 bg-primary text-on-primary rounded-DEFAULT font-label text-label-lg">
               {t('Issue Certificate')}
             </button>
