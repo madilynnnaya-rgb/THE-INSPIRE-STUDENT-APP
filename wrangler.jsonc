@@ -4,6 +4,12 @@
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "SUPABASE_URL": "https://dtdlnwfztuwciqoxdimn.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_MXh6ymw03yw4iWDAzZsHxw_NkgOYxKZ",
+    "PUBLIC_APP_ORIGIN": "https://the-inspire-student-app.pages.dev",
+    "VITE_TURNSTILE_SITE_KEY": "0x4AAAAAAG03NjbIqpzpd6Zf"
+  },
   "r2_buckets": [
     {
       "binding": "R2_PRIVATE",
