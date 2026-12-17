@@ -982,10 +982,10 @@ async function adminCourses(ctx: Ctx) {
       submodule:moduleById.get(x.module_id)?.name_en??"",batchId:await batchName(x.batch_id),
       externalUrl:x.external_url??"",mediaObjectId:x.media_object_id??null,
     }))),
-    announcements:(announcements.data??[]).filter(inScope).map((x:any)=>({
-      id:x.id,title:x.title_en,body:x.body_en,batchId:x.batch_id?"BATCH_"+(x.batch_id):"ALL",
+    announcements:await Promise.all((announcements.data??[]).filter(inScope).map(async(x:any)=>({
+      id:x.id,title:x.title_en,body:x.body_en,batchId:await batchName(x.batch_id),
       pinned:Boolean(x.is_pinned),status:x.status,
-    })),
+    }))),
   };
 }
 async function adminDiaries(ctx: Ctx) {
@@ -1630,6 +1630,139 @@ Deno.serve(async (req: Request) => {
         return json({ok:true},200,origin);
       }
       if(path==="/api/admin/attendance"&&method==="GET") return json(await adminAttendance(c,url),200,origin);
+      const courseMatch=path.match(new RegExp("^/api/admin/courses/([^/]+)$"));
+      if(courseMatch&&method==="PATCH") {
+        if(c.profile.role!=="super_admin") return fail("Only Super Admin can edit the academy-wide course catalogue.",403,origin);
+        const course=await courseFromUi(courseMatch[1]);
+        if(!course) return fail("Course track not found.",404,origin);
+        const body=await req.json().catch(()=>({}));
+        const metadata={...(course.metadata??{})};
+        if(body.shortDesc!==undefined)metadata.shortDesc=String(body.shortDesc);
+        if(body.overview!==undefined)metadata.overview=String(body.overview);
+        if(Array.isArray(body.syllabusTopics))metadata.syllabusTopics=body.syllabusTopics.map((x:any)=>String(x).trim()).filter(Boolean);
+        const {data:updated,error}=await admin.from("courses").update({
+          description_en:String(body.shortDesc??course.description_en??""),
+          is_active:body.published===undefined?course.is_active:Boolean(body.published),
+          metadata,updated_by:c.user.id,
+        }).eq("id",course.id).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"course.updated","courses",course.id,null,course,updated);
+        return json({course:{id:courseId(updated.slug),title:updated.name_en,shortDesc:updated.metadata?.shortDesc??updated.description_en,overview:updated.metadata?.overview??updated.description_en,syllabusTopics:updated.metadata?.syllabusTopics??[],published:updated.is_active}},200,origin);
+      }
+      if(path==="/api/admin/courses/lectures"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const course=await courseFromUi(String(body.courseId??""));
+        if(!course) return fail("Select a valid course.",400,origin);
+        const title=String(body.title??"").trim();
+        if(title.length<3) return fail("Lecture title is required.",400,origin);
+        let moduleId=null;
+        if(body.submodule) {
+          const slug=String(body.submodule).toLowerCase().replace(/\\s+/g,"-");
+          const {data:m}=await admin.from("course_modules").select("id").eq("course_id",course.id).eq("slug",slug).maybeSingle();
+          moduleId=m?.id??null;
+        }
+        const batches=c.profile.role==="super_admin"?(await admin.from("batches").select("id").eq("is_active",true)).data??[]:[{id:c.profile.assigned_batch_id}];
+        const rows=batches.map((b:any)=>({batch_id:b.id,course_id:course.id,module_id:moduleId,instructional_date:pktParts().dateStr,title_en:title,title_ur:"",body_en:String(body.summary??""),body_ur:"",external_video_url:String(body.externalVideoUrl??"").trim()||null,status:"published",created_by:c.user.id}));
+        const {data,error}=await admin.from("lectures").insert(rows).select("*");
+        if(error) throw error;
+        await logAudit(c,"lecture.published","lectures",data?.[0]?.id??null,c.profile.assigned_batch_id??null,null,{count:rows.length,title});
+        return json({lectures:data??[]},201,origin);
+      }
+      if(path==="/api/admin/syllabus"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const course=await courseFromUi(String(body.courseId??""));
+        if(!course) return fail("Select a valid course.",400,origin);
+        let moduleId=null;
+        if(body.submodule) {
+          const slug=String(body.submodule).toLowerCase().replace(/\\s+/g,"-");
+          const {data:m}=await admin.from("course_modules").select("id").eq("course_id",course.id).eq("slug",slug).maybeSingle();
+          moduleId=m?.id??null;
+        }
+        const {data:item,error}=await admin.from("syllabus_items").insert({
+          course_id:course.id,module_id:moduleId,title_en:String(body.title??"").trim(),title_ur:"",
+          description_en:String(body.description??""),description_ur:"",sort_order:Number(body.sortOrder)||1,
+          item_type:"lesson",status:"published",created_by:c.user.id,
+        }).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"syllabus.created","syllabus_items",item.id,null,null,item);
+        return json({item},201,origin);
+      }
+      const syllabusMatch=path.match(new RegExp("^/api/admin/syllabus/([^/]+)$"));
+      if(syllabusMatch&&method==="DELETE") {
+        const {data:before}=await admin.from("syllabus_items").select("*").eq("id",syllabusMatch[1]).maybeSingle();
+        if(!before) return fail("Syllabus item not found.",404,origin);
+        const {error}=await admin.from("syllabus_items").update({status:"archived",updated_by:c.user.id}).eq("id",before.id);
+        if(error) throw error;
+        await logAudit(c,"syllabus.archived","syllabus_items",before.id,null,before,{status:"archived"});
+        return json({ok:true},200,origin);
+      }
+      if(path==="/api/admin/sources"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const course=body.courseId?await courseFromUi(String(body.courseId)):null;
+        let moduleId=null;
+        if(body.submodule&&course) {
+          const slug=String(body.submodule).toLowerCase().replace(/\\s+/g,"-");
+          const {data:m}=await admin.from("course_modules").select("id").eq("course_id",course.id).eq("slug",slug).maybeSingle();
+          moduleId=m?.id??null;
+        }
+        const batch=String(body.batchId??"ALL")==="ALL"?null:await batchFromUi(String(body.batchId));
+        if(body.resourceType!=="external_link"&&!body.mediaObjectId) return fail("Upload resource files through the secure R2 media uploader; Base64 file uploads are not accepted.",501,origin);
+        if(body.resourceType==="external_link"&&!String(body.externalUrl??"").startsWith("https://")) return fail("Enter a secure HTTPS resource link.",400,origin);
+        const {data:item,error}=await admin.from("source_resources").insert({
+          title_en:String(body.title??"").trim(),title_ur:"",description_en:String(body.description??""),description_ur:"",
+          resource_type:String(body.resourceType??"external_link"),course_id:course?.id??null,module_id:moduleId,
+          batch_id:batch?.id??null,media_object_id:body.mediaObjectId??null,
+          external_url:body.resourceType==="external_link"?String(body.externalUrl):null,status:"published",created_by:c.user.id,
+        }).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"source.published","source_resources",item.id,batch?.id??null,null,item);
+        return json({item},201,origin);
+      }
+      const sourceMatch=path.match(new RegExp("^/api/admin/sources/([^/]+)$"));
+      if(sourceMatch&&method==="DELETE") {
+        const {data:before}=await admin.from("source_resources").select("*").eq("id",sourceMatch[1]).maybeSingle();
+        if(!before||!batchAllowed(c,before.batch_id)) return fail("Resource not found in your assigned scope.",404,origin);
+        const {error}=await admin.from("source_resources").update({status:"archived",updated_by:c.user.id}).eq("id",before.id);
+        if(error) throw error;
+        await logAudit(c,"source.archived","source_resources",before.id,before.batch_id,before,{status:"archived"});
+        return json({ok:true},200,origin);
+      }
+      if(path==="/api/admin/announcements"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const batch=String(body.batchId??"ALL")==="ALL"?null:await batchFromUi(String(body.batchId));
+        if(batch&&!batchAllowed(c,batch.id)) return fail("You cannot publish to another batch.",403,origin);
+        const {data:item,error}=await admin.from("announcements").insert({
+          title_en:String(body.title??"").trim(),title_ur:"",body_en:String(body.body??"").trim(),body_ur:"",
+          audience:"students",batch_id:batch?.id??(c.profile.role==="batch_admin"?c.profile.assigned_batch_id:null),
+          is_pinned:Boolean(body.pinned),status:"published",published_at:new Date().toISOString(),created_by:c.user.id,
+        }).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"announcement.published","announcements",item.id,item.batch_id,null,item);
+        return json({announcement:item},201,origin);
+      }
+      const announcementMatch=path.match(new RegExp("^/api/admin/announcements/([^/]+)$"));
+      if(announcementMatch&&method==="DELETE") {
+        const {data:before}=await admin.from("announcements").select("*").eq("id",announcementMatch[1]).maybeSingle();
+        if(!before||!batchAllowed(c,before.batch_id)) return fail("Announcement not found in your assigned scope.",404,origin);
+        const {error}=await admin.from("announcements").update({status:"archived",updated_by:c.user.id}).eq("id",before.id);
+        if(error) throw error;
+        await logAudit(c,"announcement.archived","announcements",before.id,before.batch_id,before,{status:"archived"});
+        return json({ok:true},200,origin);
+      }
+      const diaryMatch=path.match(new RegExp("^/api/admin/diaries/([^/]+)$"));
+      if(diaryMatch&&method==="PATCH") {
+        const body=await req.json().catch(()=>({}));
+        const {data:before}=await admin.from("daily_diary_entries").select("*").eq("id",diaryMatch[1]).maybeSingle();
+        if(!before) return fail("Diary entry not found.",404,origin);
+        const {data:student}=await admin.from("profiles").select("assigned_batch_id").eq("id",before.student_id).maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Diary entry is outside your assigned batch.",403,origin);
+        const statusMap:Record<string,string>={Approved:"approved","Needs Revision":"needs_revision",Deleted:"deleted"};
+        const status=statusMap[String(body.reviewStatus)]??"needs_revision";
+        const {data:after,error}=await admin.from("daily_diary_entries").update({status,moderation_note:String(body.moderationNote??""),reviewed_by:c.user.id,updated_at:new Date().toISOString()}).eq("id",before.id).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"diary.moderated","daily_diary_entries",before.id,student.assigned_batch_id,before,after);
+        return json({entry:after},200,origin);
+      }
       if(path==="/api/admin/courses"&&method==="GET") return json(await adminCourses(c),200,origin);
       if(path==="/api/admin/diaries"&&method==="GET") return json(await adminDiaries(c),200,origin);
       if(path==="/api/admin/fees"&&method==="GET") return json(await adminFees(c),200,origin);
