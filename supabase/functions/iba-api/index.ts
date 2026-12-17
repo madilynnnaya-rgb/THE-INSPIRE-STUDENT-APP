@@ -492,7 +492,7 @@ async function getTypingEligibility(ctx: Ctx) {
   else if(nowSec<slotStart*60){status="LOCKED_NOT_OPEN";reason=`Typing slot opens at ${batch.start_time.slice(0,5)} PKT.`;canStart=false;}
   else if(nowSec>=slotEnd*60){status="LOCKED_WINDOW_CLOSED";reason="Today's 20-minute typing slot has ended.";canStart=false;}
   else if(remaining<720){status="LOCKED_LATE_ARRIVAL";reason="Less than 12 minutes remain. Today's typing session is locked.";canStart=false;}
-  else if(todaySession?.status==="in_progress"){status="ACTIVE_ELIGIBLE";reason="An active typing session already exists.";canStart=false;}
+  else if(todaySession?.status==="in_progress"){status="ACTIVE_ELIGIBLE";reason="An active typing session is in progress and can be resumed.";canStart=true;}
   return {
     pkt:now,
     eligibility:{status,language,remainingSlotSeconds:remaining,requiredActiveSeconds:720,canStartActiveSession:canStart,reason},
@@ -516,7 +516,16 @@ async function studentTypingPractice(ctx: Ctx) {
     disconnectCount:s.disconnect_count??0,disconnectTotalSeconds:s.disconnect_total_seconds??0,
     qualified:s.status==="completed"&&Number(s.active_seconds??0)>=720&&Number(s.disconnect_count??0)<=2&&Number(s.disconnect_total_seconds??0)<=30,
   }));
-  return {pkt:eligibility.pkt,eligibility:eligibility.eligibility,passage:eligibility.eligibility.language==="en"?englishPassage:urduPassage,completedTodayTyping:eligibility.completedTodayTyping,activeSession:eligibility.activeSession?{id:eligibility.activeSession.id}:null,history};
+  let activeSession=null;
+  if(eligibility.activeSession) {
+    const {data:batches}=await admin.from("typing_telemetry_batches").select("sequence_no,payload").eq("typing_session_id",eligibility.activeSession.id).order("sequence_no");
+    activeSession={
+      id:eligibility.activeSession.id,nonce:eligibility.activeSession.nonce,
+      nextSequence:Number(batches?.[batches.length-1]?.sequence_no??0)+1,
+      typedText:(batches??[]).filter((b:any)=>b.payload?.eventType==="heartbeat").map((b:any)=>String(b.payload?.typedDelta??"")).join(""),
+    };
+  }
+  return {pkt:eligibility.pkt,eligibility:eligibility.eligibility,passage:eligibility.eligibility.language==="en"?englishPassage:urduPassage,completedTodayTyping:eligibility.completedTodayTyping,activeSession,history};
 }
 async function studentClass(ctx: Ctx) {
   const batch = await getBatch(ctx);
