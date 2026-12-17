@@ -624,12 +624,104 @@ async function studentDailyTest(ctx: Ctx) {
   return {
     pkt:now,keysReleased,
     test:{
-      id:test.id,title:"Daily Lecture Test",dateStr:test.scheduled_for_date,
+      id:test.id,title:test.title_en??"Daily Lecture Test",dateStr:test.scheduled_for_date,
       lectureSourceDate:test.scheduled_for_date,questionCount:test.question_count,
       questions,
     },
     activeSession,attempt:mappedAttempt,
   };
+}
+async function adminAssessments(ctx: Ctx) {
+  const {data:allTests,error}=await admin.from("daily_tests").select("*").order("scheduled_for_date",{ascending:false}).limit(100);
+  if(error) throw error;
+  const tests=(allTests??[]).filter((t:any)=>batchAllowed(ctx,t.batch_id));
+  const ids=tests.map((t:any)=>t.id);
+  const [attemptsRes,rankRes]=await Promise.all([
+    ids.length?admin.from("daily_test_attempts").select("*").in("daily_test_id",ids).order("created_at",{ascending:false}):Promise.resolve({data:[]}),
+    admin.from("ranking_snapshots").select("*").order("computed_at",{ascending:false}).limit(200),
+  ]);
+  const mappedTests=[];
+  for(const t of tests) {
+    const {data:b}=await admin.from("batches").select("sort_order").eq("id",t.batch_id).maybeSingle();
+    const {data:course}=t.course_id?await admin.from("courses").select("slug").eq("id",t.course_id).maybeSingle():{data:null};
+    const {data:lecture}=t.lecture_id?await admin.from("lectures").select("instructional_date,title_en").eq("id",t.lecture_id).maybeSingle():{data:null};
+    const {data:qs}=await admin.from("daily_test_questions").select("id,question_number,prompt_en").eq("daily_test_id",t.id).order("question_number");
+    mappedTests.push({id:t.id,batchId:b?uiBatchId(b.sort_order):"",courseId:course?courseId(course.slug):"",dateStr:t.scheduled_for_date,lectureSourceDate:lecture?.instructional_date??"",title:t.title_en,questionCount:t.question_count,questions:qs??[],status:t.status});
+  }
+  const mappedAttempts=[];
+  for(const a of attemptsRes.data??[]) {
+    const {data:p}=await admin.from("profiles").select("full_name,student_code,assigned_batch_id").eq("id",a.student_id).maybeSingle();
+    const {data:b}=p?.assigned_batch_id?await admin.from("batches").select("sort_order").eq("id",p.assigned_batch_id).maybeSingle():{data:null};
+    const {data:events}=await admin.from("daily_test_telemetry").select("event_type,duration_seconds").eq("attempt_id",a.id);
+    const disconnects=(events??[]).filter((x:any)=>x.event_type==="disconnect");
+    const flags:string[]=[];
+    if(disconnects.length>2)flags.push("disconnect-limit");
+    if(disconnects.reduce((n:number,x:any)=>n+Number(x.duration_seconds??0),0)>30)flags.push("disconnect-duration");
+    if((events??[]).some((x:any)=>x.event_type==="tab_away"))flags.push("tab-away");
+    mappedAttempts.push({id:a.id,studentName:p?.full_name??"",rollNo:p?.student_code??"",batchId:b?uiBatchId(b.sort_order):"",scorePct:Number(a.score_percent??0),correctCount:a.correct_count??0,totalQuestions:a.total_questions??0,tabAwayCount:(events??[]).filter((x:any)=>x.event_type==="tab_away").length,disconnectCount:disconnects.length,integrityFlags:flags,rankEligible:Boolean(a.rank_eligible)});
+  }
+  const latestByStudent=new Map<string,any>();
+  for(const row of rankRes.data??[]) if(!latestByStudent.has(row.student_id))latestByStudent.set(row.student_id,row);
+  const leaderboard=[];
+  for(const [studentId,row] of latestByStudent) {
+    if(ctx.profile.role==="batch_admin"&&row.batch_id!==ctx.profile.assigned_batch_id)continue;
+    const {data:p}=await admin.from("profiles").select("full_name").eq("id",studentId).maybeSingle();
+    const {data:b}=await admin.from("batches").select("sort_order").eq("id",row.batch_id).maybeSingle();
+    leaderboard.push({studentId,fullName:p?.full_name??"",batchId:b?uiBatchId(b.sort_order):"",compositeScore:Number(row.composite_score??0),masteryBadge:"None"});
+  }
+  leaderboard.sort((a:any,b:any)=>b.compositeScore-a.compositeScore);
+  leaderboard.forEach((x:any,i:number)=>x.rank=i+1);
+  return {tests:mappedTests,attempts:mappedAttempts,leaderboard};
+}
+async function createDailyTest(ctx: Ctx, body: any) {
+  const batch=await batchFromUi(String(body.batchId??""));
+  if(!batch||!batchAllowed(ctx,batch.id)) throw new Error("Selected batch is unavailable for your admin scope.");
+  const questions=Array.isArray(body.questions)?body.questions:[];
+  if(questions.length<20||questions.length>40) throw new Error("Daily Lecture Tests require between 20 and 40 MCQs.");
+  if(questions.some((q:any)=>!String(q.prompt??"").trim()||!Array.isArray(q.options)||q.options.filter((x:any)=>String(x).trim()).length<2||!Number.isInteger(Number(q.correctIndex))||Number(q.correctIndex)<0||Number(q.correctIndex)>=q.options.filter((x:any)=>String(x).trim()).length)) {
+    throw new Error("Every question needs a prompt, at least two options, and a valid correct answer.");
+  }
+  const course=await courseFromUi(String(body.courseId??""));
+  if(!course) throw new Error("Select a valid course.");
+  const now=pktParts();
+  const date=now.dateStr;
+  const {data:lecture}=await admin.from("lectures").select("id,instructional_date").eq("batch_id",batch.id).eq("course_id",course.id).lt("instructional_date",date).eq("status","published").order("instructional_date",{ascending:false}).limit(1).maybeSingle();
+  if(!lecture) throw new Error("Publish the previous instructional day's lecture for this batch and course before creating its daily test.");
+  const startMin=minutes(batch.start_time)+45;
+  const endMin=startMin+25;
+  const toIso=(m:number)=>new Date(`${date}T${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}:00+05:00`).toISOString();
+  const releaseAt=new Date(`${date}T19:00:00+05:00`).toISOString();
+  const nowSec=now.minutesOfDay*60+now.seconds;
+  const status=nowSec<startMin*60?"scheduled":nowSec<endMin*60?"active":"closed";
+  const {data:test,error}=await admin.from("daily_tests").insert({
+    batch_id:batch.id,course_id:course.id,lecture_id:lecture.id,scheduled_for_date:date,
+    window_start_at:toIso(startMin),window_end_at:toIso(endMin),duration_minutes:25,
+    question_count:questions.length,status,answer_release_at:releaseAt,
+    title_en:String(body.title??"Daily Lecture Test").trim(),title_ur:String(body.titleUr??"روزانہ لیکچر ٹیسٹ"),
+    created_by:ctx.user.id,
+  }).select("*").single();
+  if(error) throw error;
+  try {
+    for(let i=0;i<questions.length;i++) {
+      const q=questions[i];
+      const {data:question,error:qError}=await admin.from("daily_test_questions").insert({
+        daily_test_id:test.id,question_number:i+1,prompt_en:String(q.prompt).trim(),prompt_ur:"",points:1,
+      }).select("id").single();
+      if(qError) throw qError;
+      const options=q.options.filter((x:any)=>String(x).trim()).map((x:any)=>String(x).trim());
+      const optionRows=options.map((text:string,j:number)=>({question_id:question.id,option_key:String.fromCharCode(65+j),option_text_en:text,option_text_ur:"",sort_order:j+1}));
+      const {data:createdOptions,error:optionError}=await admin.from("daily_test_options").insert(optionRows).select("id,sort_order");
+      if(optionError) throw optionError;
+      const correct=createdOptions.find((o:any)=>o.sort_order===Number(q.correctIndex)+1);
+      const {error:keyError}=await admin.from("daily_test_answer_keys").insert({question_id:question.id,correct_option_id:correct.id,updated_by:ctx.user.id});
+      if(keyError) throw keyError;
+    }
+  } catch(error) {
+    await admin.from("daily_tests").delete().eq("id",test.id);
+    throw error;
+  }
+  await logAudit(ctx,"daily_test.created","daily_tests",test.id,batch.id,null,{date,questionCount:questions.length,answerReleaseAt:releaseAt});
+  return {testId:test.id,dateStr:date,questionCount:questions.length,answerReleaseAt:releaseAt};
 }
 async function adminDashboard(ctx: Ctx) {
   const scope = ctx.profile.role==="super_admin" ? null : ctx.profile.assigned_batch_id;
@@ -1214,9 +1306,10 @@ Deno.serve(async (req: Request) => {
       if(path==="/api/admin/fees"&&method==="GET") return json(await adminFees(c),200,origin);
       if(path==="/api/admin/content"&&method==="GET") return json(await adminContent(c),200,origin);
       if(path==="/api/admin/ai"&&method==="GET") return json({proposals:[]},200,origin);
-      if(path==="/api/admin/assessments"&&method==="GET") {
-        const {data}=await admin.from("daily_tests").select("*").order("scheduled_for_date",{ascending:false}).limit(100);
-        return json({tests:(data??[]).filter((x:any)=>batchAllowed(c,x.batch_id))},200,origin);
+      if(path==="/api/admin/assessments"&&method==="GET") return json(await adminAssessments(c),200,origin);
+      if(path==="/api/admin/assessments/daily-test"&&method==="POST") {
+        const result=await createDailyTest(c,await req.json().catch(()=>({})));
+        return json(result,201,origin);
       }
       return fail("This administrator API operation is not implemented yet.",501,origin);
     }
