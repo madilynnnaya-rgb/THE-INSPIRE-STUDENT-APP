@@ -564,30 +564,40 @@ async function studentLearning(ctx: Ctx) {
   const enrolledIds=new Set((enroll.data??[]).map((x:any)=>x.course_id));
   const courseById=new Map((courses.data??[]).map((x:any)=>[x.id,x]));
   const moduleById=new Map((modules.data??[]).map((x:any)=>[x.id,x]));
+  const courseCards=(courses.data??[]).map((x:any)=>({
+    number:x.sort_order,id:courseId(x.slug),title:x.name_en,titleUr:x.name_ur,
+    shortDesc:x.metadata?.shortDesc??x.description_en??"",
+    overview:x.metadata?.overview??x.description_en??"",
+    icon:x.metadata?.icon??"computer",
+    submodules:(modules.data??[]).filter((m:any)=>m.course_id===x.id).map((m:any)=>m.name_en),
+    syllabusTopics:Array.isArray(x.metadata?.syllabusTopics)?x.metadata.syllabusTopics:[],
+  }));
   const batchName=async(id:string|null)=>{if(!id)return "ALL";const {data}=await admin.from("batches").select("sort_order").eq("id",id).maybeSingle();return data?uiBatchId(data.sort_order):"ALL";};
   return {
     student:await enrichStudent(ctx.profile),
-    courses:(courses.data??[]).filter((x:any)=>enrolledIds.has(x.id)).map((x:any)=>({
-      id:courseId(x.slug),title:x.name_en,titleUr:x.name_ur,shortDesc:x.description_en??"",
-      icon:x.metadata?.icon??"computer",category:x.category,
-    })),
+    courses:courseCards.filter((x:any)=>enrolledIds.has((courses.data??[]).find((raw:any)=>courseId(raw.slug)===x.id)?.id)),
+    allCourses:courseCards,
     syllabusItems:(syllabus.data??[]).filter((x:any)=>enrolledIds.has(x.course_id)).map((x:any)=>({
       id:x.id,courseId:courseId(courseById.get(x.course_id)?.slug??""),submodule:moduleById.get(x.module_id)?.name_en??"",
-      title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",sortOrder:x.sort_order,itemType:x.item_type,
+      title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",sortOrder:x.sort_order,
+      published:x.status==="published",
     })),
     sources:await Promise.all((sources.data??[]).filter((x:any)=>!x.course_id||enrolledIds.has(x.course_id)).map(async(x:any)=>{
-      const {data:m}=x.media_object_id?await admin.from("media_objects").select("original_filename").eq("id",x.media_object_id).maybeSingle():{data:null};
-      return {id:x.id,title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",
+      const {data:m}=x.media_object_id?await admin.from("media_objects").select("original_filename").eq("id",x.media_object_id).eq("processing_status","ready").maybeSingle():{data:null};
+      return {
+        id:x.id,title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",
         resourceType:x.resource_type,courseId:courseId(courseById.get(x.course_id)?.slug??""),
         submodule:moduleById.get(x.module_id)?.name_en??"",batchId:await batchName(x.batch_id),
-        externalUrl:x.external_url??"",fileName:m?.original_filename??"",mediaObjectId:x.media_object_id??null};
+        externalUrl:x.external_url??"",fileName:m?.original_filename??"",
+        mediaObjectId:x.media_object_id??null,createdAt:x.created_at,
+      };
     })),
     lectures:(lectures.data??[]).map((x:any)=>({
       id:x.id,title:x.title_en,titleUr:x.title_ur,summary:x.body_en??"",
       externalVideoUrl:x.external_video_url??"",dateStr:x.instructional_date,
       courseId:courseId(courseById.get(x.course_id)?.slug??""),submodule:moduleById.get(x.module_id)?.name_en??"",
     })),
-    announcements:(announcements.data??[]).map((x:any)=>({id:x.id,title:x.title_en,body:x.body_en,pinned:Boolean(x.is_pinned),createdAt:x.created_at})),
+    announcements:(announcements.data??[]).map((x:any)=>({id:x.id,title:x.title_en,body:x.body_en,pinned:Boolean(x.is_pinned),createdAt:x.created_at,batchId:x.batch_id??"ALL"})),
   };
 }
 async function getTypingEligibility(ctx: Ctx) {
