@@ -30,7 +30,7 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 ### Verified blockers / gaps (do not treat as completed)
 
 - [ ] Supabase application schema is not installed: public currently has no application tables and migration history is empty.
-- [ ] Supabase has a public.rls_auto_enable() SECURITY DEFINER event-trigger function flagged by the security advisor; inspect and restrict direct execution safely.
+- [x] Revoked EXECUTE on public.rls_auto_enable() from PUBLIC, anon, and authenticated while keeping its ensure_rls event trigger enabled; verified all three roles cannot execute it directly and Supabase security advisor returned no findings.
 - [ ] The migration file enables RLS on only a subset of tables and currently defines only a small set of policies; review and complete least-privilege policies before applying it.
 - [ ] Frontend authentication currently calls the local /api contract; no Supabase client integration was found in the inspected source.
 - [ ] Root server.ts is an Express development server using an in-memory createStore(); it is not a durable production database backend.
@@ -58,7 +58,7 @@ Cloudflare Pages project: the-inspire-student-app (the-inspire-student-app.pages
 ### B. Supabase database and security
 
 - [ ] Review the full initial migration and correct schema/policy gaps before applying it.
-- [ ] Restrict direct execution of privileged helper/event-trigger functions while preserving required database behavior.
+- [x] Restrict direct execution of the existing RLS auto-enable event-trigger function while preserving its enabled event trigger; post-change security advisor returned no findings. (Other migration helper functions still need review.)
 - [ ] Apply the reviewed schema to the existing Supabase project (do not create another project).
 - [ ] Verify all tables, foreign keys, indexes, seed rows, and migration history.
 - [ ] Enable RLS on every exposed application table.
