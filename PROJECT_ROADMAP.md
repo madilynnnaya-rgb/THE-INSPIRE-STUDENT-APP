@@ -13,7 +13,7 @@ The public Cloudflare Pages deployment exists, but the inspected app is not yet 
 - [x] Phase 2 — Cloudflare Pages connected to GitHub main; latest inspected deployment build and deploy stages succeeded.
 - [x] Phase 3 — Existing Supabase project identified and verified active.
 - [x] Phase 4 — Two R2 buckets created in APAC: inspire-academy-private and inspire-academy-public.
-- [ ] Phase 5 — Complete schema, secure RLS policies, auth provisioning and database migration verification.
+- [ ] Phase 5 — Schema, RLS and initial migrations applied and verified (Auth provisioning and live role-isolation tests remain).
 - [ ] Phase 6 — Replace in-memory-only production data paths with Supabase-backed API operations.
 - [ ] Phase 7 — Complete Cloudflare Worker/API runtime and secure R2 upload/download integration.
 - [ ] Phase 8 — Configure production environment variables and bindings; deploy the correct Worker/Pages architecture.
@@ -22,9 +22,9 @@ The public Cloudflare Pages deployment exists, but the inspected app is not yet 
 
 ## Current verified gaps
 
-- Supabase public schema has no application tables and migration history is empty.
+- Supabase has 43 public tables; RLS is enabled and policies cover all 43. Two migration records are applied.
 - The GitHub migration exists but has incomplete RLS coverage and only a small subset of required policies.
-- Supabase advisor flags an exposed SECURITY DEFINER event-trigger function; execution grants require safe review.
+- The `ensure_rls` event trigger remains enabled with direct execution revoked; all 43 public FK constraints now have covering indexes.
 - Frontend auth calls a local /api contract and no Supabase client integration was found in the inspected source.
 - Express server uses in-memory createStore(); this is not persistent production storage.
 - Worker handles only a small subset of endpoints; most API requests return 501.
@@ -35,4 +35,4 @@ The public Cloudflare Pages deployment exists, but the inspected app is not yet 
 
 ## Next priority
 
-Review and safely complete the database migration/RLS design before applying it to the existing Supabase project. Then implement the production API/runtime and wire the two R2 buckets. Track every change in docs/PROJECT_PLAN.md.
+Complete Supabase Auth/first-admin provisioning, then implement the production Worker API and wire the two R2 buckets. Track every change in docs/PROJECT_PLAN.md.
