@@ -17,11 +17,11 @@ Last verified: 2026-12-18
 ## Current verified state
 
 - GitHub repo is public and main is default branch.
-- Cloudflare Pages latest inspected deployment completed build and deploy successfully for commit 9e58eaafa43b43d9d60991917984829d284801c7.
+- Cloudflare canonical deployment completed build and deploy successfully for commit 37356f47d8eed2fd6407f48518971e8d2e08e293 (project plan creation). A later documentation-only main commit cc3c7eb60d68817b3405005b63eb32a01779fb1f was queued when last checked; its final deployment status is pending verification.
 - Supabase project is ACTIVE_HEALTHY.
 - Supabase public application tables: none at initial audit.
 - Supabase migration history: empty at initial audit.
-- R2 buckets were initially absent; both buckets listed above were then created successfully.
+- R2 buckets were initially absent; both buckets listed above were then created successfully and verified in the account bucket list.
 - R2 buckets are not yet bound to an application Worker.
 - Cloudflare Pages production and preview environment variables were empty at initial audit.
 - Cloudflare Pages reports uses_functions=false; no standalone Worker scripts were listed.
