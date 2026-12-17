@@ -811,6 +811,95 @@ Deno.serve(async (req: Request) => {
       const guard=requireRole(c,["super_admin","batch_admin"]); if(guard) return json({error:"Administrator account required."},403,origin);
       if(path==="/api/admin/dashboard"&&method==="GET") return json(await adminDashboard(c),200,origin);
       if(path==="/api/admin/students"&&method==="GET") return json(await adminStudents(c,url),200,origin);
+      if(path==="/api/admin/students"&&method==="POST") {
+        const result=await createStudent(c,await req.json().catch(()=>({})));
+        return json(result,201,origin);
+      }
+      const resetMatch=path.match(/^\\/api\\/admin\\/students\\/([^/]+)\\/reset-link$/);
+      if(resetMatch&&method==="POST") {
+        const {data:target}=await admin.from("profiles").select("*").eq("id",resetMatch[1]).eq("role","student").maybeSingle();
+        if(!target||!batchAllowed(c,target.assigned_batch_id)) return fail("Student not found in your assigned scope.",404,origin);
+        const activationPath=await createActivation(target.id,"student",c.user.id);
+        await logAudit(c,"student.activation_link.created","profiles",target.id,target.assigned_batch_id,null,{activationIssued:true});
+        return json({activationPath},200,origin);
+      }
+      const studentMatch=path.match(/^\\/api\\/admin\\/students\\/([^/]+)$/);
+      if(studentMatch&&method==="PATCH") {
+        const body=await req.json().catch(()=>({}));
+        const {data:before}=await admin.from("profiles").select("*").eq("id",studentMatch[1]).eq("role","student").maybeSingle();
+        if(!before||!batchAllowed(c,before.assigned_batch_id)) return fail("Student not found in your assigned scope.",404,origin);
+        const patch:any={updated_by:c.user.id};
+        if(body.fullName!==undefined) patch.full_name=String(body.fullName).trim();
+        if(body.fatherName!==undefined) patch.father_name=String(body.fatherName).trim()||null;
+        if(body.studentPhone!==undefined) patch.phone=String(body.studentPhone).trim()||null;
+        if(body.guardianPhone!==undefined) patch.father_phone=String(body.guardianPhone).trim()||null;
+        if(body.status!==undefined) patch.account_status=body.status==="active"?"active":"inactive";
+        if(body.courseDurationMonths!==undefined) patch.course_duration_months=body.courseDurationMonths?Number(body.courseDurationMonths):null;
+        if(body.batchId!==undefined) {
+          if(c.profile.role!=="super_admin") return fail("Only Super Admin can transfer a student between batches.",403,origin);
+          const batch=await batchFromUi(String(body.batchId));
+          if(!batch) return fail("Invalid batch selection.",400,origin);
+          patch.assigned_batch_id=batch.id;
+        }
+        const {data:after,error:updateError}=await admin.from("profiles").update(patch).eq("id",before.id).select("*").single();
+        if(updateError) throw updateError;
+        if(Array.isArray(body.enrolledCourses)) {
+          await admin.from("student_enrollments").update({status:"inactive",end_date:pktParts().dateStr}).eq("student_id",before.id).eq("status","active");
+          const rows:any[]=[];
+          for(const item of body.enrolledCourses) {
+            const course=await courseFromUi(String(item)); if(!course) continue;
+            if(course.slug==="ms-office") {
+              for(const moduleName of (Array.isArray(body.msOfficeModules)?body.msOfficeModules:[])) {
+                const slug=String(moduleName).toLowerCase().replace(/\\s+/g,"-");
+                const {data:m}=await admin.from("course_modules").select("id").eq("course_id",course.id).eq("slug",slug).maybeSingle();
+                if(m) rows.push({student_id:before.id,course_id:course.id,module_id:m.id,start_date:pktParts().dateStr,status:"active",assigned_by:c.user.id});
+              }
+            } else rows.push({student_id:before.id,course_id:course.id,start_date:pktParts().dateStr,status:"active",assigned_by:c.user.id});
+          }
+          if(rows.length) { const {error}=await admin.from("student_enrollments").insert(rows); if(error) throw error; }
+        }
+        if(body.status!==undefined) await admin.auth.admin.updateUserById(before.id,{ban_duration:body.status==="active"?"none":"876000h"});
+        await logAudit(c,"student.updated","profiles",before.id,after.assigned_batch_id,before,after);
+        return json({student:await enrichStudent(after)},200,origin);
+      }
+      if(path==="/api/admin/batch-admins"&&method==="POST") {
+        const result=await createBatchAdmin(c,await req.json().catch(()=>({})));
+        return json(result,201,origin);
+      }
+      const batchAdminMatch=path.match(/^\\/api\\/admin\\/batch-admins\\/([^/]+)$/);
+      if(batchAdminMatch&&method==="PATCH") {
+        if(c.profile.role!=="super_admin") return fail("Only Super Admin can manage Batch Admin accounts.",403,origin);
+        const body=await req.json().catch(()=>({}));
+        const {data:before}=await admin.from("profiles").select("*").eq("id",batchAdminMatch[1]).eq("role","batch_admin").maybeSingle();
+        if(!before) return fail("Batch Admin account not found.",404,origin);
+        const patch:any={updated_by:c.user.id};
+        if(body.fullName!==undefined) patch.full_name=String(body.fullName).trim();
+        if(body.phone!==undefined) patch.phone=String(body.phone).trim()||null;
+        if(body.status!==undefined) patch.account_status=body.status==="active"?"active":"inactive";
+        if(body.batchScope!==undefined) {
+          const batch=await batchFromUi(String(body.batchScope)); if(!batch) return fail("Invalid batch scope.",400,origin);
+          patch.assigned_batch_id=batch.id;
+        }
+        const {data:after,error}=await admin.from("profiles").update(patch).eq("id",before.id).select("*").single();
+        if(error) throw error;
+        if(body.status!==undefined) await admin.auth.admin.updateUserById(before.id,{ban_duration:body.status==="active"?"none":"876000h"});
+        const {data:batch}=await admin.from("batches").select("sort_order").eq("id",after.assigned_batch_id).maybeSingle();
+        await logAudit(c,"batch_admin.updated","profiles",before.id,after.assigned_batch_id,before,after);
+        return json({batchAdmin:{id:after.id,fullName:after.full_name,phone:after.phone,batchScope:batch?uiBatchId(batch.sort_order):null,status:after.account_status}},200,origin);
+      }
+      const inquiryMatch=path.match(/^\\/api\\/admin\\/inquiries\\/([^/]+)$/);
+      if(inquiryMatch&&method==="PATCH") {
+        const body=await req.json().catch(()=>({}));
+        const {data:before}=await admin.from("inquiries").select("*").eq("id",inquiryMatch[1]).maybeSingle();
+        if(!before) return fail("Inquiry not found.",404,origin);
+        if(c.profile.role==="batch_admin"&&before.preferred_batch_id!==c.profile.assigned_batch_id) return fail("Inquiry is outside your assigned batch.",403,origin);
+        const statusMap:Record<string,string>={New:"new",Contacted:"contacted",Converted:"converted",Closed:"closed",Spam:"spam"};
+        const status=statusMap[String(body.status)]??String(body.status??before.status).toLowerCase();
+        const {data:after,error}=await admin.from("inquiries").update({status,internal_notes:String(body.internalNotes??before.internal_notes??""),handled_by:c.user.id}).eq("id",before.id).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"inquiry.updated","inquiries",before.id,before.preferred_batch_id,before,after);
+        return json({inquiry:after},200,origin);
+      }
       if(path==="/api/admin/attendance"&&method==="GET") return json(await adminAttendance(c,url),200,origin);
       if(path==="/api/admin/courses"&&method==="GET") return json(await adminCourses(c),200,origin);
       if(path==="/api/admin/diaries"&&method==="GET") return json(await adminDiaries(c),200,origin);
