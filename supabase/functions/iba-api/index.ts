@@ -47,6 +47,8 @@ const pktParts = (date = new Date()) => {
     weekday: weekdays[v.weekday] ?? 0,
     minutesOfDay: Number(v.hour) * 60 + Number(v.minute),
     seconds: Number(v.second),
+    secondsIntoMinute: Number(v.second),
+    formattedDate: new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Karachi",weekday:"short",month:"short",day:"numeric"}).format(date),
     formattedTime: `${Number(v.hour) % 12 || 12}:${v.minute} ${Number(v.hour) >= 12 ? "PM" : "AM"} PKT`,
   };
 };
@@ -373,36 +375,85 @@ async function getStudent(ctx: Ctx) {
   if (ctx.profile.role !== "student") return null;
   return await enrichStudent(ctx.profile);
 }
-async function studentDashboard(ctx: Ctx) {
-  const profile = ctx.profile;
-  const batch = await getBatch(ctx);
-  const now = pktParts();
-  const [holidays, attendance, typing, tests, diaries, announcements, rank] = await Promise.all([
-    admin.from("academy_holidays").select("holiday_date").eq("is_active", true),
-    admin.from("attendance_records").select("*").eq("student_id", profile.id).order("instructional_date", { ascending: false }).limit(45),
-    admin.from("typing_sessions").select("*").eq("student_id", profile.id).order("instructional_date", { ascending: false }).limit(30),
-    admin.from("daily_test_attempts").select("id,daily_test_id,score_percent,status,submitted_at").eq("student_id", profile.id).order("created_at", { ascending: false }).limit(20),
-    admin.from("daily_diary_entries").select("*").eq("student_id", profile.id).order("instructional_date", { ascending: false }).limit(20),
-    admin.from("announcements").select("*").eq("status", "published").order("created_at", { ascending: false }).limit(10),
-    admin.from("ranking_snapshots").select("*").eq("student_id", profile.id).order("computed_at", { ascending: false }).limit(1).maybeSingle(),
-  ]);
-  const student = await enrichStudent(profile);
-  const dayTyping = (typing.data ?? []).find((x: any) => x.instructional_date === now.dateStr);
-  const attendanceToday = (attendance.data ?? []).find((x: any) => x.instructional_date === now.dateStr);
-  const batchId = batch ? uiBatchId(batch.sort_order) : "";
-  const scopedAnnouncements = (announcements.data ?? []).filter((a: any) => a.audience === "public" || (a.audience === "students" && (!a.batch_id || a.batch_id === profile.assigned_batch_id)));
-  return {
-    student,
-    pkt: now,
-    batch: batch ? { id: batchId, label: `Batch ${batch.sort_order} — ${batch.group_label}`, startTime: batch.start_time, endTime: batch.end_time } : null,
-    today: { attendance: attendanceToday ?? null, typing: dayTyping ?? null },
-    recentTyping: typing.data ?? [],
-    recentTests: tests.data ?? [],
-    recentDiaries: diaries.data ?? [],
-    announcements: scopedAnnouncements,
-    ranking: rank.data ?? null,
-    holidays: holidays.data ?? [],
+async function buildClassState(batch: any, now = pktParts(), holidayDates: string[] = []) {
+  const batchId=uiBatchId(batch.sort_order);
+  const startMin=minutes(batch.start_time);
+  const endMin=minutes(batch.end_time);
+  const block2Type=batch.sort_order===4?"MAGHRIB":"REVISION";
+  const block2Label=batch.sort_order===4?"2. Maghrib Prayer":"2. Revision";
+  const config={
+    id:batchId,code:batch.code,label:`Batch ${batch.sort_order} — ${batch.group_label}`,
+    gender:batch.group_label,startMin,endMin,
+    timeRangeLabel:`${batch.start_time.slice(0,5)}–${batch.end_time.slice(0,5)}`,
+    block2Type,block2Label,
   };
+  const s=startMin;
+  const blocks=[
+    {index:1,type:"TYPING",title:"1. Daily Typing Practice",durationMin:20,startMin:s,endMin:s+20},
+    {index:2,type:block2Type,title:block2Label,durationMin:25,startMin:s+20,endMin:s+45},
+    {index:3,type:"DAILY_TEST",title:"3. Daily Lecture Test",durationMin:25,startMin:s+45,endMin:s+70},
+    {index:4,type:"LIVE_LECTURE",title:"4. Live Lecture",durationMin:35,startMin:s+70,endMin:s+105},
+    {index:5,type:"DIARY",title:"5. Daily Diary",durationMin:15,startMin:s+105,endMin:s+120},
+  ];
+  if(now.weekday===0||now.weekday===6||holidayDates.includes(now.dateStr)) return {batch:config,currentBlock:"WEEKEND_OR_HOLIDAY",activeBlockInfo:null,remainingSecondsInBlock:0,blocks,isBatchActive:false};
+  const seconds=now.minutesOfDay*60+now.seconds;
+  if(seconds<startMin*60) return {batch:config,currentBlock:"BEFORE_BATCH",activeBlockInfo:null,remainingSecondsInBlock:0,blocks,isBatchActive:false};
+  if(seconds>=endMin*60) return {batch:config,currentBlock:"AFTER_BATCH",activeBlockInfo:null,remainingSecondsInBlock:0,blocks,isBatchActive:false};
+  const active=blocks.find((b:any)=>seconds>=b.startMin*60&&seconds<b.endMin*60)??blocks[0];
+  return {batch:config,currentBlock:active.type,activeBlockInfo:active,remainingSecondsInBlock:Math.max(0,active.endMin*60-seconds),blocks,isBatchActive:true};
+}
+async function previousLectureDate(batchId: string, dateStr: string) {
+  const {data}=await admin.from("lectures").select("instructional_date").eq("batch_id",batchId).lt("instructional_date",dateStr).eq("status","published").order("instructional_date",{ascending:false}).limit(1).maybeSingle();
+  return data?.instructional_date??"";
+}
+async function studentDashboard(ctx: Ctx) {
+  const profile=ctx.profile;
+  const batch=await getBatch(ctx);
+  if(!batch) throw new Error("Student has no assigned batch.");
+  const now=pktParts();
+  const [holidays,attendance,diaries,announcements,rank,typingEligibility]=await Promise.all([
+    admin.from("academy_holidays").select("holiday_date,title_en").eq("is_active",true).gte("holiday_date",now.dateStr).order("holiday_date").limit(20),
+    admin.from("attendance_records").select("*").eq("student_id",profile.id).eq("instructional_date",now.dateStr).maybeSingle(),
+    admin.from("daily_diary_entries").select("id").eq("student_id",profile.id).eq("instructional_date",now.dateStr).maybeSingle(),
+    admin.from("announcements").select("*").eq("status","published").order("created_at",{ascending:false}).limit(20),
+    admin.from("ranking_snapshots").select("*").eq("student_id",profile.id).order("computed_at",{ascending:false}).limit(1).maybeSingle(),
+    getTypingEligibility(ctx),
+  ]);
+  const [todayTestRes]=await Promise.all([
+    admin.from("daily_tests").select("*").eq("batch_id",batch.id).eq("scheduled_for_date",now.dateStr).in("status",["scheduled","active","closed"]).limit(1).maybeSingle(),
+  ]);
+  let todayTest=null;
+  if(todayTestRes.data) {
+    const {data:attempt}=await admin.from("daily_test_attempts").select("score_percent,status").eq("daily_test_id",todayTestRes.data.id).eq("student_id",profile.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+    const lectureDate=todayTestRes.data.lecture_id?await admin.from("lectures").select("instructional_date").eq("id",todayTestRes.data.lecture_id).maybeSingle():{data:null};
+    todayTest={
+      id:todayTestRes.data.id,title:todayTestRes.data.title_en??"Daily Lecture Test",
+      questionCount:todayTestRes.data.question_count,lectureSourceDate:lectureDate.data?.instructional_date??"",
+      attempted:Boolean(attempt&&attempt.status!=="in_progress"),
+      attemptScorePct:attempt&&attempt.status!=="in_progress"?Number(attempt.score_percent??0):null,
+    };
+  }
+  const announcementRows=(announcements.data??[]).filter((a:any)=>a.audience==="public"||(a.audience==="students"&&(!a.batch_id||a.batch_id===profile.assigned_batch_id)));
+  const classState=await buildClassState(batch,now,(holidays.data??[]).map((h:any)=>h.holiday_date));
+  const student=await enrichStudent(profile);
+  student.presentDays=attendance.data?.status==="present"?1:0;
+  student.lateDays=attendance.data?.status==="late"?1:0;
+  return {
+    student,pkt:now,classState,typingEligibility:typingEligibility.eligibility,
+    completedTodayTyping:typingEligibility.completedTodayTyping,
+    todayTest,diarySubmittedToday:Boolean(diaries.data),
+    announcements:announcementRows.map((a:any)=>({id:a.id,title:a.title_en,body:a.body_en})),
+    upcomingHolidays:(holidays.data??[]).map((h:any)=>h.holiday_date),
+  };
+}
+async function studentClass(ctx: Ctx) {
+  const batch=await getBatch(ctx);
+  if(!batch) throw new Error("Student has no assigned batch.");
+  const now=pktParts();
+  const {data:holidays}=await admin.from("academy_holidays").select("holiday_date").eq("is_active",true);
+  const classState=await buildClassState(batch,now,(holidays??[]).map((h:any)=>h.holiday_date));
+  const prev=await previousLectureDate(batch.id,now.dateStr);
+  return {student:await enrichStudent(ctx.profile),pkt:now,classState,previousInstructionalDay:prev};
 }
 async function studentAttendance(ctx: Ctx) {
   const [records,holidays,batch]=await Promise.all([
