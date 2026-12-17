@@ -1063,7 +1063,7 @@ async function adminContent(ctx: Ctx) {
   for(const x of (testimonials.data??[]).filter((x:any)=>!x.student_id||filterStudent(x))) {
     const {data:p}=x.student_id?await admin.from("profiles").select("full_name,assigned_batch_id").eq("id",x.student_id).maybeSingle():{data:null};
     const {data:b}=p?.assigned_batch_id?await admin.from("batches").select("sort_order").eq("id",p.assigned_batch_id).maybeSingle():{data:null};
-    mappedTestimonials.push({id:x.id,studentName:x.display_name||p?.full_name||"",batchId:b?uiBatchId(b.sort_order):"",courseTitle:"",quote:x.quote_en,quoteUr:x.quote_ur,status:x.status,consentRecordedAt:x.consent_recorded_at});
+    mappedTestimonials.push({id:x.id,studentName:x.display_name||p?.full_name||"",batchId:b?uiBatchId(b.sort_order):"",courseTitle:"",quote:x.quote_en,quoteUr:x.quote_ur,status:x.status==="approved"?"Published":x.status==="pending"?"Draft":x.status==="rejected"?"Rejected":"Revoked",consentRecordedAt:x.consent_recorded_at});
   }
   const mappedShowcase=[];
   for(const x of (portfolio.data??[]).filter(filterStudent)) {
