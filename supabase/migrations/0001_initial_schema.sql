@@ -967,9 +967,12 @@ create policy course_modules_public_read on public.course_modules
   );
 
 create policy syllabus_published_read on public.syllabus_items
-  for select to anon, authenticated using (
-    status = 'published'
-    or (select private.current_app_role()) in ('super_admin', 'batch_admin')
+  for select to anon, authenticated using (status = 'published');
+
+create policy syllabus_admin_draft_read on public.syllabus_items
+  for select to authenticated using (
+    status <> 'published'
+    and (select private.current_app_role()) in ('super_admin', 'batch_admin')
   );
 
 create policy site_pages_published_read on public.site_pages
