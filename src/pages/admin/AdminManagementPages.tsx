@@ -11,6 +11,7 @@ import {
   type MsOfficeSubmodule,
 } from '../../domain/academy';
 import { AdminLayout } from '../../layouts/AdminLayout';
+import { uploadMedia } from '../../lib/media';
 
 interface AdminStudentRow {
   id: string;
@@ -69,7 +70,7 @@ type AdminCourseTrack = CourseTrack & { published?: boolean };
 
 /* ==================== SCREEN 24: STUDENT & ACCOUNT MANAGEMENT ==================== */
 export const AdminStudentsPage: React.FC = () => {
-  const { apiFetch, user } = useAuth();
+  const { apiFetch, user, token } = useAuth();
   const { t } = useLanguage();
   const [students, setStudents] = useState<AdminStudentRow[]>([]);
   const [batchAdmins, setBatchAdmins] = useState<BatchAdminRow[]>([]);
@@ -1533,7 +1534,7 @@ export const AdminCoursesPage: React.FC = () => {
   const [srcUrl, setSrcUrl] = useState('');
   const [srcDesc, setSrcDesc] = useState('');
   const [srcFileName, setSrcFileName] = useState('');
-  const [srcBase64, setSrcBase64] = useState('');
+  const [srcFile, setSrcFile] = useState<File | null>(null);
 
   // Announcements state
   const [annTitle, setAnnTitle] = useState('');
@@ -1657,9 +1658,7 @@ export const AdminCoursesPage: React.FC = () => {
   const handleSourceFileChange = (file?: File) => {
     if (!file) return;
     setSrcFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => setSrcBase64(typeof reader.result === 'string' ? reader.result : '');
-    reader.readAsDataURL(file);
+    setSrcFile(file);
   };
 
   const handleAddSource = async (e: React.FormEvent) => {
@@ -1667,6 +1666,12 @@ export const AdminCoursesPage: React.FC = () => {
     setErr('');
     setMsg('');
     try {
+      let mediaObjectId: string | undefined;
+      if (srcType !== 'external_link') {
+        if (!srcFile) throw new Error('Choose a resource file first.');
+        const uploaded = await uploadMedia(srcFile, 'course_resource', token);
+        mediaObjectId = uploaded.mediaObjectId;
+      }
       await apiFetch('/api/admin/sources', {
         method: 'POST',
         body: JSON.stringify({
@@ -1677,7 +1682,7 @@ export const AdminCoursesPage: React.FC = () => {
           resourceType: srcType,
           externalUrl: srcType === 'external_link' ? srcUrl : undefined,
           fileName: srcType !== 'external_link' ? srcFileName : undefined,
-          fileBase64: srcType !== 'external_link' ? srcBase64 : undefined,
+          mediaObjectId,
           description: srcDesc,
         }),
       });
@@ -1686,7 +1691,7 @@ export const AdminCoursesPage: React.FC = () => {
       setSrcUrl('');
       setSrcDesc('');
       setSrcFileName('');
-      setSrcBase64('');
+      setSrcFile(null);
       load();
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Could not add resource.');
