@@ -578,33 +578,6 @@ async function studentTypingPractice(ctx: Ctx) {
   }
   return {pkt:eligibility.pkt,eligibility:eligibility.eligibility,passage:eligibility.eligibility.language==="en"?englishPassage:urduPassage,completedTodayTyping:eligibility.completedTodayTyping,activeSession,history};
 }
-async function studentClass(ctx: Ctx) {
-  const batch = await getBatch(ctx);
-  if (!batch) throw new Error("Student has no assigned batch.");
-  const now = pktParts();
-  const [holidays, lectures] = await Promise.all([
-    admin.from("academy_holidays").select("holiday_date").eq("is_active", true),
-    admin.from("lectures").select("*").eq("batch_id", batch.id).eq("instructional_date", now.dateStr).eq("status", "published").limit(1),
-  ]);
-  const holiday = (holidays.data ?? []).some((h: any) => h.holiday_date === now.dateStr);
-  const start = minutes(batch.start_time);
-  const blocks = [
-    { index:1,type:"TYPING",title:"1. Daily Typing Practice",durationMin:20,startMin:start,endMin:start+20 },
-    { index:2,type:batch.sort_order===4?"MAGHRIB":"REVISION",title:batch.sort_order===4?"2. Maghrib Prayer":"2. Revision",durationMin:25,startMin:start+20,endMin:start+45 },
-    { index:3,type:"DAILY_TEST",title:"3. Daily Lecture Test",durationMin:25,startMin:start+45,endMin:start+70 },
-    { index:4,type:"LIVE_LECTURE",title:"4. Live Lecture",durationMin:35,startMin:start+70,endMin:start+105 },
-    { index:5,type:"DIARY",title:"5. Daily Diary",durationMin:15,startMin:start+105,endMin:start+120 },
-  ];
-  const active = blocks.find(b=>now.minutesOfDay>=b.startMin&&now.minutesOfDay<b.endMin) ?? null;
-  return {
-    student: await enrichStudent(ctx.profile), pkt: now,
-    batch: { id:uiBatchId(batch.sort_order),label:`Batch ${batch.sort_order} — ${batch.group_label}`,startMin:start,endMin:minutes(batch.end_time) },
-    currentBlock: holiday || now.weekday===0 || now.weekday===6 ? "WEEKEND_OR_HOLIDAY" : active?.type ?? (now.minutesOfDay<start?"BEFORE_BATCH":"AFTER_BATCH"),
-    activeBlockInfo: active, remainingSecondsInBlock: active ? Math.max(0,active.endMin*60-now.minutesOfDay*60-now.seconds) : 0,
-    blocks, isBatchActive: Boolean(active&&!holiday&&now.weekday!==0&&now.weekday!==6),
-    lecture: lectures.data?.[0] ?? null,
-  };
-}
 async function studentDailyTest(ctx: Ctx) {
   const batch=await getBatch(ctx);
   if(!batch) throw new Error("Student has no assigned batch.");
