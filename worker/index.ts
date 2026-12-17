@@ -154,7 +154,7 @@ export default {
       try { return await uploadMedia(request, env, allowedOrigin); }
       catch { return json({ error: "Media upload failed. Please try again." }, 500, allowedOrigin); }
     }
-    const mediaMatch = url.pathname.match(/^\\/api\\/media\\/([0-9a-f-]{36})$/i);
+    const mediaMatch = url.pathname.match(/^\/api\/media\/([0-9a-f-]{36})$/i);
     if (mediaMatch && request.method === "GET") {
       try { return await serveMedia(request, env, mediaMatch[1], allowedOrigin); }
       catch { return json({ error: "Media file could not be retrieved." }, 500, allowedOrigin); }
