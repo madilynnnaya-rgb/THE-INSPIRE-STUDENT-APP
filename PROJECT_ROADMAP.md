@@ -11,11 +11,12 @@ The database foundation and first Super Admin profile now exist. The app is not 
 - [x] Phase 0 — Requirements and the six canonical project documents prepared.
 - [x] Phase 1 — React + TypeScript + Vite application exported to GitHub main; approved Stitch design remains the UI source of truth.
 - [x] Phase 2 — Cloudflare Pages connected to GitHub main with `npm run build` and `dist`.
-- [x] Phase 3 — Existing Supabase project active; 14 migrations applied; 48 public tables with RLS enabled on all 48.
+- [x] Phase 3 — Existing Supabase project active; 15 migrations applied; 48 public tables with RLS enabled on all 48.
 - [x] Phase 4 — Academy baseline data present: 4 batches, 10 courses, 3 MS Office modules.
 - [x] Phase 5 — Private/public R2 buckets created and production Pages bindings confirmed.
 - [x] Phase 6 — Existing confirmed owner Auth account linked to an active `super_admin` profile; bootstrap allowlist row claimed.
-- [x] Phase 7 — Edge Function v41 now validates user JWTs in code and accepts anonymous calls using the publishable API key; Worker no longer depends on the empty legacy anon JWT variable.
+- [x] Phase 7 — Edge Function v41 validates user JWTs in code and accepts anonymous calls using the publishable API key; Worker no longer depends on the empty legacy anon JWT variable.
+- [x] Phase 7a — Added six missing foreign-key indexes in migration `20261217214719`; advisor confirms the unindexed-FK findings are cleared.
 - [ ] Phase 8 — Verify the Cloudflare Pages build/deployment for commit `048607ac27136c1ac9e4f411e252b33c80192c22` and test live public API + owner login.
 - [ ] Phase 9 — Configure `IBA_WORKER_SHARED_SECRET` and `TURNSTILE_SECRET_KEY`; test admissions verification and R2 upload/download/delete.
 - [ ] Phase 10 — Implement mandatory image resize/re-encode/compression and block uploads where processed images are not smaller.
@@ -25,12 +26,12 @@ The database foundation and first Super Admin profile now exist. The app is not 
 
 ## Current verified blockers
 
-- The latest Pages deployment for the current code commit was queued at the last check; do not claim it is deployed until the final stage is successful.
+- Pages build/deploy for API-auth commit `048607ac27136c1ac9e4f411e252b33c80192c22` succeeded. The later migration-file commit `10e76ed4ad6ecedfd357e575b92ba0766838ef3d` was queued at the last check; recheck the newest deployment.
 - The owner profile is active, but no successful sign-in has occurred yet. Existing password was preserved.
 - Cloudflare production and preview secret values for `IBA_WORKER_SHARED_SECRET` and `TURNSTILE_SECRET_KEY` are empty.
-- Supabase Security Advisor reports leaked-password protection disabled.
+- Supabase Security Advisor reports leaked-password protection disabled. Performance advisor no longer reports unindexed FKs; 104 unused-index notices remain informational until workload exists.
 - Full app build, typecheck, automated tests, live R2 lifecycle, and authenticated student/batch-admin journeys are not yet verified.
-- Worker media validation currently does not meet the mandatory image processing requirement.
+- Current UI image upload paths call the shared media helper, which resizes/re-encodes images to WebP and rejects outputs not smaller than the original; Worker verifies WebP magic bytes. Add automated coverage and stronger server-side dimensions checks.
 - Duplicate migration filename prefixes still need careful reconciliation without altering applied migration history.
 
 ## Next priority
