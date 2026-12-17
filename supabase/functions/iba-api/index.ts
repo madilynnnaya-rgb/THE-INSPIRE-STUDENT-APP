@@ -564,12 +564,13 @@ async function studentLearning(ctx: Ctx) {
       id:x.id,courseId:courseId(courseById.get(x.course_id)?.slug??""),submodule:moduleById.get(x.module_id)?.name_en??"",
       title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",sortOrder:x.sort_order,itemType:x.item_type,
     })),
-    sources:await Promise.all((sources.data??[]).filter((x:any)=>!x.course_id||enrolledIds.has(x.course_id)).map(async(x:any)=>({
-      id:x.id,title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",
-      resourceType:x.resource_type,courseId:courseId(courseById.get(x.course_id)?.slug??""),
-      submodule:moduleById.get(x.module_id)?.name_en??"",batchId:await batchName(x.batch_id),
-      externalUrl:x.external_url??"",mediaObjectId:x.media_object_id??null,
-    }))),
+    sources:await Promise.all((sources.data??[]).filter((x:any)=>!x.course_id||enrolledIds.has(x.course_id)).map(async(x:any)=>{
+      const {data:m}=x.media_object_id?await admin.from("media_objects").select("original_filename").eq("id",x.media_object_id).maybeSingle():{data:null};
+      return {id:x.id,title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",
+        resourceType:x.resource_type,courseId:courseId(courseById.get(x.course_id)?.slug??""),
+        submodule:moduleById.get(x.module_id)?.name_en??"",batchId:await batchName(x.batch_id),
+        externalUrl:x.external_url??"",fileName:m?.original_filename??"",mediaObjectId:x.media_object_id??null};
+    })),
     lectures:(lectures.data??[]).map((x:any)=>({
       id:x.id,title:x.title_en,titleUr:x.title_ur,summary:x.body_en??"",
       externalVideoUrl:x.external_video_url??"",dateStr:x.instructional_date,
@@ -998,12 +999,13 @@ async function adminCourses(ctx: Ctx) {
       submodule:moduleById.get(x.module_id)?.name_en??"",title:x.title_en,titleUr:x.title_ur,
       description:x.description_en??"",sortOrder:x.sort_order,status:x.status,
     })),
-    sources:await Promise.all((sources.data??[]).filter(inScope).map(async(x:any)=>({
-      id:x.id,title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",
-      resourceType:x.resource_type,courseId:courseId(courseById.get(x.course_id)?.slug??""),
-      submodule:moduleById.get(x.module_id)?.name_en??"",batchId:await batchName(x.batch_id),
-      externalUrl:x.external_url??"",mediaObjectId:x.media_object_id??null,
-    }))),
+    sources:await Promise.all((sources.data??[]).filter(inScope).map(async(x:any)=>{
+      const {data:m}=x.media_object_id?await admin.from("media_objects").select("original_filename").eq("id",x.media_object_id).maybeSingle():{data:null};
+      return {id:x.id,title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",
+        resourceType:x.resource_type,courseId:courseId(courseById.get(x.course_id)?.slug??""),
+        submodule:moduleById.get(x.module_id)?.name_en??"",batchId:await batchName(x.batch_id),
+        externalUrl:x.external_url??"",fileName:m?.original_filename??"",mediaObjectId:x.media_object_id??null};
+    })),
     announcements:await Promise.all((announcements.data??[]).filter(inScope).map(async(x:any)=>({
       id:x.id,title:x.title_en,body:x.body_en,batchId:await batchName(x.batch_id),
       pinned:Boolean(x.is_pinned),status:x.status,
