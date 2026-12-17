@@ -480,27 +480,42 @@ async function studentAttendance(ctx: Ctx) {
   return {student,batch:batchConfig,records:entries,holidays:(holidays.data??[]).map((h:any)=>h.holiday_date)};
 }
 async function studentFees(ctx: Ctx) {
-  const [plans, payments] = await Promise.all([
-    admin.from("fee_plans").select("*").eq("student_id", ctx.user.id).order("created_at", { ascending: false }),
-    admin.from("fee_payments").select("*").eq("student_id", ctx.user.id).order("paid_at", { ascending: false }),
+  const [plans,payments]=await Promise.all([
+    admin.from("fee_plans").select("*").eq("student_id",ctx.user.id).order("created_at",{ascending:false}),
+    admin.from("fee_payments").select("*").eq("student_id",ctx.user.id).order("paid_at",{ascending:false}),
   ]);
-  const planIds = (plans.data ?? []).map((p: any) => p.id);
-  const installments = planIds.length ? await admin.from("fee_installments").select("*").in("fee_plan_id", planIds).order("due_date") : { data: [] };
-  const totalDue = (plans.data ?? []).reduce((n: number, p: any) => n + Number(p.total_fee ?? 0) - Number(p.discount_amount ?? 0) - Number(p.adjustment_amount ?? 0), 0);
-  const totalPaid = (payments.data ?? []).filter((p: any) => p.status !== "voided").reduce((n: number, p: any) => n + Number(p.amount_paid ?? 0), 0);
-  return { student: await enrichStudent(ctx.profile), feePlans: plans.data ?? [], installments: installments.data ?? [], transactions: payments.data ?? [], totalDuePkr: totalDue, totalPaidPkr: totalPaid, balancePkr: Math.max(0, totalDue-totalPaid) };
+  const planIds=(plans.data??[]).map((p:any)=>p.id);
+  const installments=planIds.length?await admin.from("fee_installments").select("*").in("fee_plan_id",planIds).order("due_date"):{data:[]};
+  const totalDue=(plans.data??[]).reduce((n:number,p:any)=>n+Number(p.total_fee??0)-Number(p.discount_amount??0)-Number(p.adjustment_amount??0),0);
+  const totalPaid=(payments.data??[]).filter((p:any)=>p.status!=="voided").reduce((n:number,p:any)=>n+Number(p.amount_paid??0),0);
+  const student=await enrichStudent(ctx.profile);
+  return {
+    student:{...student,monthlyFeePkr:student.monthlyFeePkr,totalPaidPkr:totalPaid,balancePkr:Math.max(0,totalDue-totalPaid)},
+    feePlans:plans.data??[],
+    installments:(installments.data??[]).map((x:any)=>({id:x.id,periodLabel:x.period_label,dueDate:x.due_date,amountDuePkr:Number(x.amount_due),status:x.status})),
+    transactions:(payments.data??[]).map((x:any)=>({id:x.id,receiptNo:x.receipt_number,amountPkr:Number(x.amount_paid),monthLabel:x.period_covered??"",method:x.payment_method??"",status:x.status==="voided"?"Voided":"Paid",paidAt:x.paid_at})),
+    totalDuePkr:totalDue,totalPaidPkr:totalPaid,balancePkr:Math.max(0,totalDue-totalPaid),
+  };
 }
 async function studentPortfolio(ctx: Ctx) {
-  const [items, certs] = await Promise.all([
-    admin.from("portfolio_items").select("*").eq("student_id", ctx.user.id).order("created_at", { ascending: false }),
-    admin.from("certificates").select("*").eq("student_id", ctx.user.id).order("issue_date", { ascending: false }),
+  const [items,certs,media]=await Promise.all([
+    admin.from("portfolio_items").select("*").eq("student_id",ctx.user.id).order("created_at",{ascending:false}),
+    admin.from("certificates").select("*").eq("student_id",ctx.user.id).order("issue_date",{ascending:false}),
+    admin.from("media_objects").select("byte_size").eq("owner_user_id",ctx.user.id).eq("status","active"),
   ]);
-  return { student: await enrichStudent(ctx.profile), items: items.data ?? [], certificates: certs.data ?? [], usedBytes: 0, quotaBytes: 250 * 1024 * 1024 };
+  const usedBytes=(media.data??[]).reduce((n:number,x:any)=>n+Number(x.byte_size??0),0);
+  return {
+    student:await enrichStudent(ctx.profile),
+    items:(items.data??[]).map((x:any)=>({id:x.id,title:x.title,description:x.description??"",itemType:x.item_type,externalUrl:x.external_url??"",visibility:x.visibility,consentStatus:x.consent_status,mediaObjectId:x.media_object_id??null,createdAt:x.created_at})),
+    certificates:(certs.data??[]).map((x:any)=>({id:x.id,credentialTitle:x.credential_title,issueDate:x.issue_date,status:x.status,certificateType:x.certificate_type,verificationCode:"",pdfUrl:""})),
+    usedBytes,quotaBytes:250*1024*1024,
+  };
 }
 async function studentDiary(ctx: Ctx) {
-  const { data, error } = await admin.from("daily_diary_entries").select("*").eq("student_id", ctx.user.id).order("instructional_date", { ascending: false }).limit(60);
-  if (error) throw error;
-  return { pkt: pktParts(), submissions: data ?? [] };
+  const {data,error}=await admin.from("daily_diary_entries").select("*").eq("student_id",ctx.user.id).order("instructional_date",{ascending:false}).limit(60);
+  if(error) throw error;
+  const statusMap:Record<string,string>={submitted:"Submitted",pending:"Pending Review",approved:"Approved",needs_revision:"Needs Revision",rejected:"Needs Revision"};
+  return {pkt:pktParts(),submissions:(data??[]).map((x:any)=>({id:x.id,dateStr:x.instructional_date,summary:x.summary??"",fileUrl:"",mediaObjectId:x.media_object_id??null,reviewStatus:statusMap[x.status]??x.status,moderationNote:x.moderation_note??"",submittedAt:x.submitted_at}))};
 }
 async function studentLearning(ctx: Ctx) {
   const [enroll,courses,modules,syllabus,sources,lectures,announcements]=await Promise.all([
@@ -976,14 +991,17 @@ async function adminDiaries(ctx: Ctx) {
   let q=admin.from("daily_diary_entries").select("*").order("instructional_date",{ascending:false}).limit(250);
   if(ctx.profile.role==="batch_admin") {
     const ids=await getStudentRows(ctx);
+    if(!ids.length)return {diaries:[]};
     q=q.in("student_id",ids.map((x:any)=>x.id));
   }
   const {data,error}=await q;
   if(error) throw error;
+  const statusMap:Record<string,string>={submitted:"Pending Review",pending:"Pending Review",approved:"Approved",needs_revision:"Needs Revision",rejected:"Needs Revision",deleted:"Deleted"};
   const diaries=[];
   for(const d of data??[]) {
     const {data:p}=await admin.from("profiles").select("id,full_name,student_code,assigned_batch_id").eq("id",d.student_id).maybeSingle();
-    diaries.push({...d,studentName:p?.full_name??"",rollNo:p?.student_code??""});
+    const {data:b}=p?.assigned_batch_id?await admin.from("batches").select("sort_order").eq("id",p.assigned_batch_id).maybeSingle():{data:null};
+    diaries.push({id:d.id,studentId:d.student_id,studentName:p?.full_name??"",rollNo:p?.student_code??"",batchId:b?uiBatchId(b.sort_order):"",dateStr:d.instructional_date,summary:d.summary??"",fileUrl:"",mediaObjectId:d.media_object_id??null,reviewStatus:statusMap[d.status]??d.status,moderationNote:d.moderation_note??""});
   }
   return {diaries};
 }
