@@ -178,7 +178,8 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [ ] Verify owner login manually. The existing Auth user has a password hash but has never successfully signed in; do not reset or replace the password without the owner's request.
 - [x] Added and applied migration `20261217214719_add_missing_foreign_key_indexes.sql` to create the six missing FK indexes reported by the advisor; verified all six indexes exist and the unindexed-FK lint cleared.
 - [x] Added and applied migration `20261217214719_add_missing_foreign_key_indexes.sql` to create the six missing FK indexes reported by the advisor; verified all six indexes exist and the unindexed-FK lint cleared.
-- [ ] Continue API route contract, media compression, synthetic role-isolation and full acceptance testing.
+- [x] Recorded `super_admin.bootstrap.completed` through `record_admin_audit`; verified the append-only hash-chain entry is present.
+- [ ] Complete API route contract, add automated tests for the shared image-compression helper, run synthetic role-isolation tests, and finish full acceptance testing.
 
 
 ## Database performance follow-up (2026-12-18)
