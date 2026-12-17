@@ -500,24 +500,45 @@ async function studentFees(ctx: Ctx) {
   };
 }
 async function studentPortfolio(ctx: Ctx) {
-  const [items,certs,media]=await Promise.all([
+  const [items,certs,media,courses]=await Promise.all([
     admin.from("portfolio_items").select("*").eq("student_id",ctx.user.id).order("created_at",{ascending:false}),
     admin.from("certificates").select("*").eq("student_id",ctx.user.id).order("issue_date",{ascending:false}),
-    admin.from("media_objects").select("byte_size").eq("owner_user_id",ctx.user.id).eq("status","active"),
+    admin.from("media_objects").select("id,byte_size,file_size_bytes,original_filename").eq("owner_id",ctx.user.id).eq("processing_status","ready"),
+    admin.from("courses").select("id,slug"),
   ]);
-  const usedBytes=(media.data??[]).reduce((n:number,x:any)=>n+Number(x.byte_size??0),0);
-  return {
-    student:await enrichStudent(ctx.profile),
-    items:(items.data??[]).map((x:any)=>({id:x.id,title:x.title,description:x.description??"",itemType:x.item_type,externalUrl:x.external_url??"",visibility:x.visibility,consentStatus:x.consent_status,mediaObjectId:x.media_object_id??null,createdAt:x.created_at})),
-    certificates:(certs.data??[]).map((x:any)=>({id:x.id,credentialTitle:x.credential_title,issueDate:x.issue_date,status:x.status,certificateType:x.certificate_type,verificationCode:"",pdfUrl:""})),
-    usedBytes,quotaBytes:250*1024*1024,
-  };
+  const usedBytes=(media.data??[]).reduce((n:number,x:any)=>n+Number(x.file_size_bytes??0),0);
+  const mediaById=new Map((media.data??[]).map((x:any)=>[x.id,x]));
+  const courseById=new Map((courses.data??[]).map((x:any)=>[x.id,x.slug]));
+  const mappedItems=(items.data??[]).map((x:any)=>{
+    const m=mediaById.get(x.media_object_id);
+    return {
+      id:x.id,title:x.title,description:x.description??"",courseId:courseId(courseById.get(x.course_id)??""),
+      itemType:x.item_type,externalUrl:x.external_url??"",fileName:m?.original_filename??"",
+      mediaObjectId:x.media_object_id??null,
+      visibility:x.visibility,consentStatus:x.consent_status,
+      consentToShowcase:Boolean(x.consent_recorded_at)&&x.consent_status!=="revoked",
+      adminShowcaseStatus:x.visibility==="public_showcase"?"Published":x.consent_recorded_at?"Pending Review":"Private",
+      createdAt:x.created_at,
+    };
+  });
+  const mappedCertificates=[];
+  for(const x of certs.data??[]) {
+    const code=(await hmacHex("certificate:"+x.id)).slice(0,32).toUpperCase();
+    mappedCertificates.push({id:x.id,credentialTitle:x.credential_title,issueDate:x.issue_date,status:x.status==="active"?"Valid":"Revoked",codeHint:code.slice(-4)});
+  }
+  return {student:await enrichStudent(ctx.profile),items:mappedItems,certificates:mappedCertificates,usedBytes,quotaBytes:250*1024*1024};
 }
 async function studentDiary(ctx: Ctx) {
   const {data,error}=await admin.from("daily_diary_entries").select("*").eq("student_id",ctx.user.id).order("instructional_date",{ascending:false}).limit(60);
   if(error) throw error;
+  const mediaIds=(data??[]).map((x:any)=>x.media_object_id);
+  const media=mediaIds.length?await admin.from("media_objects").select("id,original_filename,file_size_bytes").in("id",mediaIds):{data:[]};
+  const mediaById=new Map((media.data??[]).map((x:any)=>[x.id,x]));
   const statusMap:Record<string,string>={submitted:"Submitted",pending:"Pending Review",approved:"Approved",needs_revision:"Needs Revision",rejected:"Needs Revision"};
-  return {pkt:pktParts(),submissions:(data??[]).map((x:any)=>({id:x.id,dateStr:x.instructional_date,summary:x.summary??"",fileUrl:"",mediaObjectId:x.media_object_id??null,reviewStatus:statusMap[x.status]??x.status,moderationNote:x.moderation_note??"",submittedAt:x.submitted_at}))};
+  return {pkt:pktParts(),submissions:(data??[]).map((x:any)=>{
+    const m=mediaById.get(x.media_object_id);
+    return {id:x.id,dateStr:x.instructional_date,summary:x.summary??"",fileName:m?.original_filename??"",sizeBytes:Number(m?.file_size_bytes??0),fileUrl:"",mediaObjectId:x.media_object_id,reviewStatus:statusMap[x.status]??x.status,moderationNote:x.moderation_note??"",submittedAt:x.submitted_at};
+  })};
 }
 async function studentLearning(ctx: Ctx) {
   const [enroll,courses,modules,syllabus,sources,lectures,announcements]=await Promise.all([
@@ -1001,9 +1022,12 @@ async function adminDiaries(ctx: Ctx) {
   const statusMap:Record<string,string>={submitted:"Pending Review",pending:"Pending Review",approved:"Approved",needs_revision:"Needs Revision",rejected:"Needs Revision",deleted:"Deleted"};
   const diaries=[];
   for(const d of data??[]) {
-    const {data:p}=await admin.from("profiles").select("id,full_name,student_code,assigned_batch_id").eq("id",d.student_id).maybeSingle();
-    const {data:b}=p?.assigned_batch_id?await admin.from("batches").select("sort_order").eq("id",p.assigned_batch_id).maybeSingle():{data:null};
-    diaries.push({id:d.id,studentId:d.student_id,studentName:p?.full_name??"",rollNo:p?.student_code??"",batchId:b?uiBatchId(b.sort_order):"",dateStr:d.instructional_date,summary:d.summary??"",fileUrl:"",mediaObjectId:d.media_object_id??null,reviewStatus:statusMap[d.status]??d.status,moderationNote:d.moderation_note??""});
+    const [p,m]=await Promise.all([
+      admin.from("profiles").select("id,full_name,student_code,assigned_batch_id").eq("id",d.student_id).maybeSingle(),
+      admin.from("media_objects").select("original_filename,file_size_bytes").eq("id",d.media_object_id).maybeSingle(),
+    ]);
+    const {data:b}=p.data?.assigned_batch_id?await admin.from("batches").select("sort_order").eq("id",p.data.assigned_batch_id).maybeSingle():{data:null};
+    diaries.push({id:d.id,studentId:d.student_id,studentName:p.data?.full_name??"",rollNo:p.data?.student_code??"",batchId:b?uiBatchId(b.sort_order):"",dateStr:d.instructional_date,summary:d.summary??"",fileName:m.data?.original_filename??"",sizeBytes:Number(m.data?.file_size_bytes??0),fileUrl:"",mediaObjectId:d.media_object_id,reviewStatus:statusMap[d.status]??d.status,moderationNote:d.moderation_note??""});
   }
   return {diaries};
 }
