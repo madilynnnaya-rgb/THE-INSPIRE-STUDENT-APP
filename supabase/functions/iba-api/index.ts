@@ -28,6 +28,13 @@ const textHash = async (value: string) => {
   return [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, "0")).join("");
 };
 const randomToken = () => `${crypto.randomUUID().replaceAll("-", "")}${crypto.randomUUID().replaceAll("-", "")}`;
+const hmacHex = async (value: string) => {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SERVICE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return [...new Uint8Array(signature)].map((x) => x.toString(16).padStart(2, "0")).join("");
+};
+const typingNonce = (sessionId: string, userId: string) => hmacHex(`typing-session:${sessionId}:${userId}`);
+
 const pktParts = (date = new Date()) => {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit",
@@ -464,14 +471,15 @@ async function getTypingEligibility(ctx: Ctx) {
   const batch=await getBatch(ctx);
   if(!batch) throw new Error("Student has no assigned batch.");
   const now=pktParts();
-  const [holidays,sessions]=await Promise.all([
+  const [holidays,sessions,completedCount]=await Promise.all([
     admin.from("academy_holidays").select("holiday_date").eq("is_active",true),
     admin.from("typing_sessions").select("*").eq("student_id",ctx.user.id).order("instructional_date",{ascending:false}).limit(80),
+    admin.from("typing_sessions").select("id",{count:"exact",head:true}).eq("student_id",ctx.user.id).eq("status","completed").gte("active_seconds",720).lte("disconnect_count",2).lte("disconnect_total_seconds",30),
   ]);
   const holidayDates=(holidays.data??[]).map((h:any)=>h.holiday_date);
-  const completed=(sessions.data??[]).filter((s:any)=>s.status==="completed"&&Number(s.active_seconds??0)>=720&&Number(s.disconnect_count??0)<=2&&Number(s.disconnect_total_seconds??0)<=30);
+  const completedTotal=completedCount.count??0;
   const todaySession=(sessions.data??[]).find((s:any)=>s.instructional_date===now.dateStr)??null;
-  const language=completed.length%2===0?"en":"ur";
+  const language=completedTotal%2===0?"en":"ur";
   const weekend=now.weekday===0||now.weekday===6;
   const holiday=holidayDates.includes(now.dateStr);
   const slotStart=minutes(batch.start_time);
@@ -497,7 +505,7 @@ async function getTypingEligibility(ctx: Ctx) {
       disconnectTotalSeconds:todaySession.disconnect_total_seconds,
       qualified:Number(todaySession.active_seconds??0)>=720&&Number(todaySession.disconnect_count??0)<=2&&Number(todaySession.disconnect_total_seconds??0)<=30,
     }:null,
-    activeSession:todaySession?.status==="in_progress"?todaySession:null,
+    activeSession:todaySession?.status==="in_progress"?{...todaySession,nonce:await typingNonce(todaySession.id,ctx.user.id)}:null,
   };
 }
 async function studentTypingPractice(ctx: Ctx) {
@@ -803,6 +811,102 @@ Deno.serve(async (req: Request) => {
       if(path==="/api/student/dashboard"&&method==="GET") return json(await studentDashboard(c),200,origin);
       if(path==="/api/student/class"&&method==="GET") return json(await studentClass(c),200,origin);
       if(path==="/api/student/typing-practice"&&method==="GET") return json(await studentTypingPractice(c),200,origin);
+      if(path==="/api/student/typing-practice/session"&&method==="POST") {
+        const eligibility=await getTypingEligibility(c);
+        if(!eligibility.eligibility.canStartActiveSession) return fail(eligibility.eligibility.reason,409,origin);
+        const sessionId=crypto.randomUUID();
+        const nonce=await typingNonce(sessionId,c.user.id);
+        const batch=eligibility.batch;
+        const startMin=minutes(batch.start_time);
+        const startAt=new Date(`${eligibility.pkt.dateStr}T${String(Math.floor(startMin/60)).padStart(2,"0")}:${String(startMin%60).padStart(2,"0")}:00+05:00`).toISOString();
+        const endMin=startMin+20;
+        const endAt=new Date(`${eligibility.pkt.dateStr}T${String(Math.floor(endMin/60)).padStart(2,"0")}:${String(endMin%60).padStart(2,"0")}:00+05:00`).toISOString();
+        const {data:session,error}=await admin.from("typing_sessions").insert({
+          id:sessionId,student_id:c.user.id,instructional_date:eligibility.pkt.dateStr,
+          language:eligibility.eligibility.language,slot_start_at:startAt,slot_end_at:endAt,
+          started_at:new Date().toISOString(),active_seconds:0,official_wpm:0,official_accuracy:0,
+          status:"in_progress",disconnect_count:0,disconnect_total_seconds:0,
+          integrity_flags:{telemetry_version:1},server_session_nonce_hash:await textHash(nonce),
+        }).select("id,language,instructional_date,started_at,slot_end_at").single();
+        if(error) throw error;
+        return json({sessionId:session.id,nonce,language:session.language,slotEndAt:session.slot_end_at},201,origin);
+      }
+      if(path==="/api/student/typing-practice/telemetry"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const sessionId=String(body.sessionId??"");
+        const nonce=String(body.nonce??"");
+        const sequenceNo=Number(body.sequenceNo);
+        const {data:session}=await admin.from("typing_sessions").select("*").eq("id",sessionId).eq("student_id",c.user.id).eq("status","in_progress").maybeSingle();
+        if(!session) return fail("Active typing session not found.",404,origin);
+        const expectedNonce=await typingNonce(session.id,c.user.id);
+        if(nonce!==expectedNonce||session.server_session_nonce_hash!==await textHash(nonce)) return fail("Typing session security token is invalid.",403,origin);
+        if(!Number.isSafeInteger(sequenceNo)||sequenceNo<1) return fail("Invalid telemetry sequence.",400,origin);
+        const {data:last}=await admin.from("typing_telemetry_batches").select("sequence_no").eq("typing_session_id",session.id).order("sequence_no",{ascending:false}).limit(1).maybeSingle();
+        if(sequenceNo!==Number(last?.sequence_no??0)+1) return fail("Telemetry sequence is out of order. Please reconnect and resume the session.",409,origin);
+        const eventType=String(body.eventType??"heartbeat");
+        if(!["heartbeat","disconnect"].includes(eventType)) return fail("Unsupported typing telemetry event.",400,origin);
+        const visible=body.documentVisible===true&&body.focused===true;
+        const activeMs=eventType==="heartbeat"&&visible?Math.min(10000,Math.max(0,Number(body.activeMs)||0)):0;
+        const durationSeconds=eventType==="disconnect"?Math.min(600,Math.max(0,Number(body.durationSeconds)||0)):0;
+        const typedDelta=eventType==="heartbeat"?String(body.typedDelta??"").slice(0,2000):"";
+        const payload={eventType,typedDelta,activeMs,durationSeconds,documentVisible:body.documentVisible===true,focused:body.focused===true};
+        const payloadHash=await textHash(JSON.stringify(payload));
+        const signature=await hmacHex(`${session.id}|${sequenceNo}|${payloadHash}|${nonce}`);
+        const {error:insertError}=await admin.from("typing_telemetry_batches").insert({
+          typing_session_id:session.id,sequence_no:sequenceNo,payload,payload_hash:payloadHash,
+          signature,focus_state_valid:visible,
+        });
+        if(insertError) throw insertError;
+        if(eventType==="disconnect") {
+          await admin.from("typing_sessions").update({
+            disconnect_count:Number(session.disconnect_count??0)+1,
+            disconnect_total_seconds:Number(session.disconnect_total_seconds??0)+durationSeconds,
+          }).eq("id",session.id);
+        }
+        return json({ok:true,nextSequence:sequenceNo+1},201,origin);
+      }
+      if(path==="/api/student/typing-practice/submit"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const sessionId=String(body.sessionId??"");
+        const nonce=String(body.nonce??"");
+        const {data:session}=await admin.from("typing_sessions").select("*").eq("id",sessionId).eq("student_id",c.user.id).eq("status","in_progress").maybeSingle();
+        if(!session) return fail("Active typing session not found.",404,origin);
+        if(nonce!==await typingNonce(session.id,c.user.id)||session.server_session_nonce_hash!==await textHash(nonce)) return fail("Typing session security token is invalid.",403,origin);
+        const {data:batches,error:batchError}=await admin.from("typing_telemetry_batches").select("*").eq("typing_session_id",session.id).order("sequence_no");
+        if(batchError) throw batchError;
+        let expectedSeq=1,typedText="",activeMs=0,disconnectCount=0,disconnectSeconds=0;
+        for(const batch of batches??[]) {
+          const payload=batch.payload??{};
+          const hash=await textHash(JSON.stringify(payload));
+          const sig=await hmacHex(`${session.id}|${batch.sequence_no}|${hash}|${nonce}`);
+          if(Number(batch.sequence_no)!==expectedSeq++||hash!==batch.payload_hash||sig!==batch.signature) return fail("Typing telemetry integrity verification failed.",409,origin);
+          if(payload.eventType==="heartbeat"&&batch.focus_state_valid) {
+            typedText+=String(payload.typedDelta??"");
+            activeMs+=Math.min(10000,Math.max(0,Number(payload.activeMs)||0));
+          }
+          if(payload.eventType==="disconnect") { disconnectCount++; disconnectSeconds+=Math.max(0,Number(payload.durationSeconds)||0); }
+        }
+        const now=Date.now();
+        const slotEnd=new Date(session.slot_end_at).getTime();
+        const elapsed=Math.max(0,Math.min(now,slotEnd)-new Date(session.started_at).getTime());
+        const activeSeconds=Math.min(Math.floor(activeMs/1000),Math.floor(elapsed/1000));
+        const target=session.language==="en"?englishPassage:urduPassage;
+        const targetChars=[...target],typedChars=[...typedText];
+        let correct=0;
+        for(let i=0;i<typedChars.length;i++) if(typedChars[i]===targetChars[i]) correct++;
+        const accuracyPct=typedChars.length?Number((correct/typedChars.length*100).toFixed(2)):0;
+        const wpm=activeSeconds>0?Number(((correct/5)/(activeSeconds/60)).toFixed(2)):0;
+        const qualified=activeSeconds>=720&&disconnectCount<=2&&disconnectSeconds<=30;
+        const flags={telemetryVerified:true,sequenceCount:batches?.length??0,disconnectLimitExceeded:disconnectCount>2,disconnectDurationExceeded:disconnectSeconds>30,underMinimumActiveTime:activeSeconds<720};
+        const {data:updated,error:updateError}=await admin.from("typing_sessions").update({
+          completed_at:new Date().toISOString(),active_seconds:activeSeconds,official_wpm:wpm,
+          official_accuracy:accuracyPct,status:"completed",disconnect_count:disconnectCount,
+          disconnect_total_seconds:disconnectSeconds,integrity_flags:flags,
+        }).eq("id",session.id).select("*").single();
+        if(updateError) throw updateError;
+        return json({session:{id:updated.id,wpm:Number(updated.official_wpm),accuracyPct:Number(updated.official_accuracy),activeSeconds:updated.active_seconds,disconnectCount:updated.disconnect_count,disconnectTotalSeconds:updated.disconnect_total_seconds,qualified}},200,origin);
+      }
+
       if(path==="/api/student/daily-test"&&method==="GET") return json(await studentDailyTest(c),200,origin);
       if(path==="/api/student/learning"&&method==="GET") return json(await studentLearning(c),200,origin);
       if(path==="/api/student/diary"&&method==="GET") return json(await studentDiary(c),200,origin);
