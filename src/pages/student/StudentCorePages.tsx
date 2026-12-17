@@ -457,9 +457,11 @@ export const StudentTypingPracticePage: React.FC = () => {
     eligibility: DailyTypingEligibility;
     passage: string;
     completedTodayTyping: TypingSession | null;
+    activeSession: { id: string; nonce: string; nextSequence: number; typedText: string } | null;
     history: TypingSession[];
   } | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessionNonce, setSessionNonce] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [activeSeconds, setActiveSeconds] = useState(0);
   const [started, setStarted] = useState(false);
@@ -470,16 +472,58 @@ export const StudentTypingPracticePage: React.FC = () => {
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const offlineStartRef = useRef<number | null>(null);
+  const typedRef = useRef('');
+  const lastSentTypedRef = useRef('');
+  const telemetrySeqRef = useRef(0);
+  const lastHeartbeatAtRef = useRef(Date.now());
+  typedRef.current = typed;
 
   const loadData = useCallback(() => {
     void apiFetch<Exclude<typeof data, null>>('/api/student/typing-practice')
-      .then(setData)
+      .then((res) => {
+        setData(res);
+        if (res.activeSession) {
+          setSessionId(res.activeSession.id);
+          setSessionNonce(res.activeSession.nonce);
+          telemetrySeqRef.current = res.activeSession.nextSequence - 1;
+          lastSentTypedRef.current = res.activeSession.typedText;
+          setTyped(res.activeSession.typedText);
+          setStarted(true);
+        }
+      })
       .catch((err) => setError(err instanceof Error ? err.message : 'Unable to load typing session.'));
   }, [apiFetch]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const sendTelemetry = useCallback(async (payload: Record<string, unknown>) => {
+    if (!sessionId || !sessionNonce) return;
+    const sequenceNo = telemetrySeqRef.current + 1;
+    await apiFetch('/api/student/typing-practice/telemetry', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, nonce: sessionNonce, sequenceNo, ...payload }),
+    });
+    telemetrySeqRef.current = sequenceNo;
+  }, [apiFetch, sessionId, sessionNonce]);
+
+  const flushTelemetry = useCallback(async () => {
+    if (!sessionId || !sessionNonce || !navigator.onLine) return;
+    const now = Date.now();
+    const delta = typedRef.current.slice(lastSentTypedRef.current.length);
+    const visible = document.visibilityState === 'visible' && document.hasFocus();
+    const elapsed = Math.min(10000, Math.max(0, now - lastHeartbeatAtRef.current));
+    await sendTelemetry({
+      eventType: 'heartbeat',
+      typedDelta: delta,
+      activeMs: visible ? elapsed : 0,
+      documentVisible: document.visibilityState === 'visible',
+      focused: document.hasFocus(),
+    });
+    lastSentTypedRef.current = typedRef.current;
+    lastHeartbeatAtRef.current = now;
+  }, [sendTelemetry, sessionId, sessionNonce]);
 
   useEffect(() => {
     const onOff = () => {
@@ -491,6 +535,9 @@ export const StudentTypingPracticePage: React.FC = () => {
         const delta = Math.max(1, Math.round((Date.now() - offlineStartRef.current) / 1000));
         setDisconnectTotalSeconds((s) => s + delta);
         offlineStartRef.current = null;
+        void sendTelemetry({ eventType: 'disconnect', durationSeconds: delta }).catch((err) =>
+          setError(err instanceof Error ? err.message : 'Could not record the connection interruption.')
+        );
       }
     };
     window.addEventListener('offline', onOff);
@@ -499,12 +546,25 @@ export const StudentTypingPracticePage: React.FC = () => {
       window.removeEventListener('offline', onOff);
       window.removeEventListener('online', onOn);
     };
-  }, []);
+  }, [sendTelemetry]);
+
+  useEffect(() => {
+    if (!started || !sessionId || !sessionNonce) return;
+    lastHeartbeatAtRef.current = Date.now();
+    const id = window.setInterval(() => {
+      void flushTelemetry().catch((err) =>
+        setError(err instanceof Error ? err.message : 'Typing telemetry could not be recorded.')
+      );
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [started, sessionId, sessionNonce, flushTelemetry]);
 
   useEffect(() => {
     if (!started || !data?.eligibility.canStartActiveSession) return;
     const id = window.setInterval(() => {
-      setActiveSeconds((s) => s + 1);
+      if (document.visibilityState === 'visible' && document.hasFocus() && navigator.onLine) {
+        setActiveSeconds((s) => s + 1);
+      }
     }, 1000);
     return () => window.clearInterval(id);
   }, [started, data?.eligibility.canStartActiveSession]);
@@ -512,10 +572,14 @@ export const StudentTypingPracticePage: React.FC = () => {
   const ensureActiveSession = useCallback(async () => {
     if (sessionId) return sessionId;
     try {
-      const res = await apiFetch<{ sessionId: string }>('/api/student/typing-practice/session', {
+      const res = await apiFetch<{ sessionId: string; nonce: string }>('/api/student/typing-practice/session', {
         method: 'POST',
       });
       setSessionId(res.sessionId);
+      setSessionNonce(res.nonce);
+      telemetrySeqRef.current = 0;
+      lastSentTypedRef.current = '';
+      lastHeartbeatAtRef.current = Date.now();
       return res.sessionId;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not initialize official typing session.');
@@ -546,10 +610,13 @@ export const StudentTypingPracticePage: React.FC = () => {
     setFeedback('');
     try {
       const activeId = sessionId ?? (await ensureActiveSession());
+      if (!activeId || !sessionNonce) throw new Error('Official typing session could not be initialized.');
+      await flushTelemetry();
       const res = await apiFetch<{ session: TypingSession }>('/api/student/typing-practice/submit', {
         method: 'POST',
         body: JSON.stringify({
-          sessionId: activeId ?? undefined,
+          sessionId: activeId,
+          nonce: sessionNonce,
           targetText: data.passage,
           typedText: typed,
           activeSeconds: Math.max(10, activeSeconds),
@@ -564,6 +631,10 @@ export const StudentTypingPracticePage: React.FC = () => {
       );
       setStarted(false);
       setSessionId(null);
+      setSessionNonce(null);
+      setTyped('');
+      lastSentTypedRef.current = '';
+      telemetrySeqRef.current = 0;
       loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submission failed.');
