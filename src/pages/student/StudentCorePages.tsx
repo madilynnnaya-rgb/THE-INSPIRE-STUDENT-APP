@@ -948,6 +948,7 @@ export const StudentDailyTestPage: React.FC = () => {
       hardDeadline: string;
       remainingSeconds: number | null;
       questionOrder: number[];
+      nextSequence: number;
     } | null;
     attempt: {
       id: string;
@@ -966,6 +967,7 @@ export const StudentDailyTestPage: React.FC = () => {
       title: string;
       dateStr: string;
       lectureSourceDate: string;
+      questionCount: number;
       questions: Array<{
         id: string;
         prompt: string;
@@ -984,11 +986,14 @@ export const StudentDailyTestPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const autoSubmittedRef = useRef(false);
+  const testTelemetrySeqRef = useRef(0);
+  const testOfflineStartRef = useRef<number | null>(null);
 
   const loadTest = useCallback(() => {
     void apiFetch<Exclude<typeof data, null>>('/api/student/daily-test')
       .then((res) => {
         setData(res);
+        if (res.activeSession) testTelemetrySeqRef.current = res.activeSession.nextSequence - 1;
         if (res.test) {
           setAnswers((prev) =>
             prev.length === res.test!.questions.length
@@ -1005,21 +1010,44 @@ export const StudentDailyTestPage: React.FC = () => {
     loadTest();
   }, [loadTest]);
 
+  const sendTestTelemetry = useCallback(async (eventType: 'tab_away' | 'disconnect', durationSeconds = 0) => {
+    if (!data?.activeSession) return;
+    const sequenceNo = testTelemetrySeqRef.current + 1;
+    await apiFetch('/api/student/daily-test/telemetry', {
+      method: 'POST',
+      body: JSON.stringify({ attemptId: data.activeSession.id, sequenceNo, eventType, durationSeconds }),
+    });
+    testTelemetrySeqRef.current = sequenceNo;
+  }, [apiFetch, data?.activeSession]);
+
   useEffect(() => {
     if (!data?.activeSession || data.attempt) return;
     const onVis = () => {
       if (document.visibilityState === 'hidden') {
         setTabAwayCount((c) => c + 1);
+        void sendTestTelemetry('tab_away').catch((err) => setError(err instanceof Error ? err.message : 'Could not record tab-away event.'));
       }
     };
-    const onOff = () => setDisconnectCount((c) => c + 1);
+    const onOff = () => {
+      setDisconnectCount((c) => c + 1);
+      testOfflineStartRef.current = Date.now();
+    };
+    const onOn = () => {
+      if (testOfflineStartRef.current) {
+        const duration = Math.max(1, Math.round((Date.now() - testOfflineStartRef.current) / 1000));
+        testOfflineStartRef.current = null;
+        void sendTestTelemetry('disconnect', duration).catch((err) => setError(err instanceof Error ? err.message : 'Could not record connection interruption.'));
+      }
+    };
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('offline', onOff);
+    window.addEventListener('online', onOn);
     return () => {
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('offline', onOff);
+      window.removeEventListener('online', onOn);
     };
-  }, [data?.activeSession, data?.attempt]);
+  }, [data?.activeSession, data?.attempt, sendTestTelemetry]);
 
   const executeSubmit = useCallback(async () => {
     if (!data?.test || submitting) return;
@@ -1080,7 +1108,7 @@ export const StudentDailyTestPage: React.FC = () => {
   };
 
   const questionOrder = data?.activeSession?.questionOrder;
-  const totalQ = data?.test?.questions.length ?? 0;
+  const totalQ = data?.test?.questionCount ?? data?.test?.questions.length ?? 0;
   const origIdx = questionOrder && questionOrder[qIndex] !== undefined ? questionOrder[qIndex] : qIndex;
   const currentQuestion = data?.test?.questions[origIdx];
   const unansweredCount = answers.filter((a) => a === -1).length;
