@@ -768,84 +768,511 @@ create index if not exists idx_ranking_composite on ranking_snapshots (period_ki
 create index if not exists idx_audit_logs_ts on admin_audit_logs (server_timestamp desc);
 create index if not exists idx_ai_proposals_actor on ai_action_proposals (requested_by, status);
 
--- 14. Security Helper Functions & Row-Level Security
-create or replace function current_app_role() returns app_role
-language sql stable security definer set search_path = public as $$
-  select role from profiles where id = auth.uid();
+-- 14. Security Helpers, explicit grants, and complete Row-Level Security
+-- Application writes are performed only by the authenticated Cloudflare Worker
+-- using its server-side service-role secret after verifying the Supabase JWT,
+-- active profile, role, and assigned batch. Browser clients are read-only.
+-- No service-role/secret key is ever sent to the browser.
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated, service_role;
+
+-- SECURITY DEFINER is limited to these fixed-purpose identity lookups. The
+-- schema is not exposed through the Data API, search_path is empty, all object
+-- names are qualified, and EXECUTE is denied to anon/PUBLIC.
+create or replace function private.current_app_role()
+returns public.app_role
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.role
+  from public.profiles p
+  where p.id = (select auth.uid())
+    and p.account_status = 'active'
+  limit 1
 $$;
 
-create or replace function current_batch_id() returns uuid
-language sql stable security definer set search_path = public as $$
-  select assigned_batch_id from profiles where id = auth.uid();
+create or replace function private.current_batch_id()
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.assigned_batch_id
+  from public.profiles p
+  where p.id = (select auth.uid())
+    and p.account_status = 'active'
+  limit 1
 $$;
 
-create or replace function is_super_admin() returns boolean
-language sql stable security definer set search_path = public as $$
-  select coalesce((select role = 'super_admin' from profiles where id = auth.uid()), false);
+create or replace function private.is_super_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid())
+      and p.role = 'super_admin'
+      and p.account_status = 'active'
+  )
 $$;
 
-create or replace function can_access_batch(target_batch_id uuid) returns boolean
-language sql stable security definer set search_path = public as $$
-  select is_super_admin() or (current_app_role() = 'batch_admin' and current_batch_id() = target_batch_id);
+-- True only for an active user who is either the Super Admin or assigned to
+-- the requested batch (including a Student accessing their own batch).
+create or replace function private.can_access_batch(target_batch_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles actor
+    where actor.id = (select auth.uid())
+      and actor.account_status = 'active'
+      and (
+        actor.role = 'super_admin'
+        or actor.assigned_batch_id = target_batch_id
+      )
+  )
 $$;
 
--- Enable RLS across all operational and private tables
-alter table profiles enable row level security;
-alter table student_enrollments enable row level security;
-alter table attendance_records enable row level security;
-alter table typing_sessions enable row level security;
-alter table typing_telemetry_batches enable row level security;
-alter table daily_diary_entries enable row level security;
-alter table daily_test_answer_keys enable row level security;
-alter table daily_test_attempts enable row level security;
-alter table daily_test_responses enable row level security;
-alter table typing_course_answer_keys enable row level security;
-alter table typing_course_attempts enable row level security;
-alter table fee_plans enable row level security;
-alter table fee_installments enable row level security;
-alter table fee_payments enable row level security;
-alter table media_objects enable row level security;
-alter table portfolio_items enable row level security;
-alter table certificates enable row level security;
-alter table inquiries enable row level security;
-alter table admin_audit_logs enable row level security;
-alter table ai_action_proposals enable row level security;
+-- Students can access only themselves; Batch Admins can access only profiles
+-- in their assigned batch; Super Admins can access academy-wide records.
+create or replace function private.can_access_student(target_student_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.profiles actor
+    join public.profiles target on target.id = target_student_id
+    where actor.id = (select auth.uid())
+      and actor.account_status = 'active'
+      and (
+        actor.role = 'super_admin'
+        or target.id = actor.id
+        or (
+          actor.role = 'batch_admin'
+          and target.assigned_batch_id = actor.assigned_batch_id
+        )
+      )
+  )
+$$;
 
--- Core RLS Policies
-create policy "profiles_select_scoped" on profiles for select using (
-  id = auth.uid() or is_super_admin() or (current_app_role() = 'batch_admin' and assigned_batch_id = current_batch_id())
-);
+revoke all on function private.current_app_role() from public, anon;
+revoke all on function private.current_batch_id() from public, anon;
+revoke all on function private.is_super_admin() from public, anon;
+revoke all on function private.can_access_batch(uuid) from public, anon;
+revoke all on function private.can_access_student(uuid) from public, anon;
+grant execute on function private.current_app_role() to authenticated, service_role;
+grant execute on function private.current_batch_id() to authenticated, service_role;
+grant execute on function private.is_super_admin() to authenticated, service_role;
+grant execute on function private.can_access_batch(uuid) to authenticated, service_role;
+grant execute on function private.can_access_student(uuid) to authenticated, service_role;
 
-create policy "attendance_select_scoped" on attendance_records for select using (
-  student_id = auth.uid() or can_access_batch(batch_id)
-);
+-- Explicitly enable RLS on every application table. This is intentional
+-- defense-in-depth in addition to the project's ensure_rls event trigger.
+alter table public.batches enable row level security;
+alter table public.profiles enable row level security;
+alter table public.media_objects enable row level security;
+alter table public.courses enable row level security;
+alter table public.course_modules enable row level security;
+alter table public.student_enrollments enable row level security;
+alter table public.syllabus_items enable row level security;
+alter table public.lectures enable row level security;
+alter table public.site_pages enable row level security;
+alter table public.social_links enable row level security;
+alter table public.blog_posts enable row level security;
+alter table public.testimonials enable row level security;
+alter table public.announcements enable row level security;
+alter table public.inquiries enable row level security;
+alter table public.source_resources enable row level security;
+alter table public.academy_holidays enable row level security;
+alter table public.attendance_records enable row level security;
+alter table public.typing_sessions enable row level security;
+alter table public.typing_telemetry_batches enable row level security;
+alter table public.daily_diary_entries enable row level security;
+alter table public.typing_course_rounds enable row level security;
+alter table public.typing_course_questions enable row level security;
+alter table public.typing_course_answer_keys enable row level security;
+alter table public.typing_course_attempts enable row level security;
+alter table public.typing_course_responses enable row level security;
+alter table public.typing_lessons enable row level security;
+alter table public.typing_lesson_completions enable row level security;
+alter table public.daily_tests enable row level security;
+alter table public.daily_test_questions enable row level security;
+alter table public.daily_test_options enable row level security;
+alter table public.daily_test_answer_keys enable row level security;
+alter table public.daily_test_attempts enable row level security;
+alter table public.daily_test_responses enable row level security;
+alter table public.fee_plans enable row level security;
+alter table public.fee_installments enable row level security;
+alter table public.fee_payments enable row level security;
+alter table public.portfolio_items enable row level security;
+alter table public.student_badges enable row level security;
+alter table public.certificates enable row level security;
+alter table public.ranking_snapshots enable row level security;
+alter table public.showcase_awards enable row level security;
+alter table public.admin_audit_logs enable row level security;
+alter table public.ai_action_proposals enable row level security;
 
-create policy "attendance_admin_write" on attendance_records for all using (
-  can_access_batch(batch_id)
-) with check (can_access_batch(batch_id));
+-- Start closed. Authenticated browser clients receive SELECT only; all writes
+-- are routed through the server-side Worker. RLS below scopes every SELECT.
+revoke all privileges on all tables in schema public from public, anon, authenticated;
+revoke all privileges on all sequences in schema public from public, anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+grant select on all tables in schema public to authenticated;
+grant all privileges on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
 
-create policy "fees_select_scoped" on fee_payments for select using (
-  student_id = auth.uid()
-  or exists (select 1 from profiles p where p.id = fee_payments.student_id and can_access_batch(p.assigned_batch_id))
-);
+-- Only these factual, published catalogue/site tables are directly readable
+-- by anonymous visitors. Private student and approval records are not granted.
+grant select on public.batches, public.courses, public.course_modules,
+  public.syllabus_items, public.site_pages, public.social_links,
+  public.blog_posts, public.academy_holidays to anon;
 
-create policy "answer_keys_admin_only" on daily_test_answer_keys for select using (
-  current_app_role() in ('super_admin', 'batch_admin')
-);
+-- New public-schema objects remain closed until a migration explicitly grants
+-- access. This matches Supabase's current opt-in Data API exposure model.
+alter default privileges for role postgres in schema public
+  revoke all on tables from public, anon, authenticated;
+alter default privileges for role postgres in schema public
+  revoke all on sequences from public, anon, authenticated;
+alter default privileges for role postgres in schema public
+  revoke execute on functions from public, anon, authenticated;
 
-create policy "typing_course_keys_admin_only" on typing_course_answer_keys for select using (
-  current_app_role() in ('super_admin', 'batch_admin')
-);
+-- Public read-only content
+create policy batches_public_read on public.batches
+  for select to anon, authenticated using (is_active);
 
-create policy "audit_logs_read_scoped" on admin_audit_logs for select using (
-  is_super_admin() or (current_app_role() = 'batch_admin' and batch_id = current_batch_id())
-);
+create policy courses_public_read on public.courses
+  for select to anon, authenticated using (is_active);
 
-create policy "ai_proposals_admin_scoped" on ai_action_proposals for all using (
-  is_super_admin() or (current_app_role() = 'batch_admin' and requested_by = auth.uid() and batch_id = current_batch_id())
-) with check (
-  is_super_admin() or (current_app_role() = 'batch_admin' and batch_id = current_batch_id())
-);
+create policy course_modules_public_read on public.course_modules
+  for select to anon, authenticated using (
+    is_active and exists (
+      select 1 from public.courses c
+      where c.id = course_modules.course_id and c.is_active
+    )
+  );
+
+create policy syllabus_published_read on public.syllabus_items
+  for select to anon, authenticated using (
+    status = 'published'
+    or (select private.current_app_role()) in ('super_admin', 'batch_admin')
+  );
+
+create policy site_pages_published_read on public.site_pages
+  for select to anon, authenticated using (
+    status = 'published'
+    and (published_at is null or published_at <= now())
+  );
+
+create policy social_links_active_read on public.social_links
+  for select to anon, authenticated using (is_active);
+
+create policy blog_posts_published_read on public.blog_posts
+  for select to anon, authenticated using (
+    status = 'published'
+    and (published_at is null or published_at <= now())
+  );
+
+create policy academy_holidays_active_read on public.academy_holidays
+  for select to anon, authenticated using (is_active);
+
+-- Identity and private media
+create policy profiles_select_scoped on public.profiles
+  for select to authenticated using ((select private.can_access_student(id)));
+
+create policy media_objects_select_scoped on public.media_objects
+  for select to authenticated using (
+    owner_id = (select auth.uid())
+    or visibility = 'public'
+    or (owner_id is not null and (select private.can_access_student(owner_id)))
+  );
+
+-- Enrolments, syllabus, lectures, announcements, and resources
+create policy student_enrollments_select_scoped on public.student_enrollments
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+create policy lectures_select_batch on public.lectures
+  for select to authenticated using (
+    (select private.can_access_batch(batch_id))
+    and (
+      status = 'published'
+      or (select private.current_app_role()) in ('super_admin', 'batch_admin')
+    )
+  );
+
+create policy announcements_select_audience on public.announcements
+  for select to authenticated using (
+    status = 'published'
+    and (publish_at is null or publish_at <= now())
+    and (
+      audience = 'public'
+      or (
+        audience = 'students'
+        and (select private.current_app_role()) = 'student'
+        and (batch_id is null or batch_id = (select private.current_batch_id()))
+      )
+      or (
+        (select private.current_app_role()) in ('super_admin', 'batch_admin')
+        and (batch_id is null or (select private.can_access_batch(batch_id)))
+      )
+    )
+  );
+
+create policy inquiries_select_admin_scoped on public.inquiries
+  for select to authenticated using (
+    (select private.is_super_admin())
+    or (
+      (select private.current_app_role()) = 'batch_admin'
+      and preferred_batch_id = (select private.current_batch_id())
+    )
+  );
+
+create policy source_resources_select_scoped on public.source_resources
+  for select to authenticated using (
+    status = 'published'
+    and (
+      (
+        (select private.current_app_role()) = 'student'
+        and (batch_id is null or batch_id = (select private.current_batch_id()))
+        and (
+          course_id is null
+          or exists (
+            select 1 from public.student_enrollments e
+            where e.student_id = (select auth.uid())
+              and e.course_id = source_resources.course_id
+              and e.status = 'active'
+          )
+        )
+      )
+      or (
+        (select private.current_app_role()) in ('super_admin', 'batch_admin')
+        and (batch_id is null or (select private.can_access_batch(batch_id)))
+      )
+    )
+  );
+
+-- Attendance, typing, and diary: own student data or assigned batch admins.
+create policy attendance_select_scoped on public.attendance_records
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+create policy typing_sessions_select_scoped on public.typing_sessions
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+create policy typing_telemetry_admin_scoped on public.typing_telemetry_batches
+  for select to authenticated using (
+    exists (
+      select 1 from public.typing_sessions ts
+      where ts.id = typing_telemetry_batches.typing_session_id
+        and (select private.current_app_role()) in ('super_admin', 'batch_admin')
+        and (select private.can_access_student(ts.student_id))
+    )
+  );
+
+create policy daily_diary_select_scoped on public.daily_diary_entries
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+-- Category A typing-course questions are visible to enrolled students only.
+create policy typing_course_rounds_read on public.typing_course_rounds
+  for select to authenticated using (
+    is_active
+    or (select private.current_app_role()) in ('super_admin', 'batch_admin')
+  );
+
+create policy typing_course_questions_read on public.typing_course_questions
+  for select to authenticated using (
+    exists (
+      select 1 from public.typing_course_rounds r
+      where r.id = typing_course_questions.round_id
+        and (r.is_active or (select private.current_app_role()) in ('super_admin', 'batch_admin'))
+    )
+    and (
+      (select private.current_app_role()) in ('super_admin', 'batch_admin')
+      or exists (
+        select 1
+        from public.student_enrollments e
+        join public.courses c on c.id = e.course_id
+        where e.student_id = (select auth.uid())
+          and e.status = 'active'
+          and c.slug = 'bilingual-typing-office-automation'
+      )
+    )
+  );
+
+-- Answer-key tables intentionally have no authenticated/anon SELECT policy.
+-- Only trusted server-side Worker grading/release operations may read them.
+
+create policy typing_course_attempts_select_scoped on public.typing_course_attempts
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+create policy typing_course_responses_select_scoped on public.typing_course_responses
+  for select to authenticated using (
+    exists (
+      select 1 from public.typing_course_attempts a
+      where a.id = typing_course_responses.attempt_id
+        and (select private.can_access_student(a.student_id))
+    )
+  );
+
+create policy typing_lessons_active_read on public.typing_lessons
+  for select to authenticated using (
+    is_active or (select private.current_app_role()) in ('super_admin', 'batch_admin')
+  );
+
+create policy typing_lesson_completions_select_scoped on public.typing_lesson_completions
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+-- Daily Lecture Tests. Students can read question/options only while their
+-- batch's server-controlled test window is open. Result rows stay hidden until
+-- the final batch answer-release time; the Worker returns safe projections.
+create policy daily_tests_select_batch on public.daily_tests
+  for select to authenticated using (
+    (select private.can_access_batch(batch_id))
+    and (
+      (select private.current_app_role()) <> 'student'
+      or status in ('scheduled', 'active', 'closed')
+    )
+  );
+
+create policy daily_test_questions_during_window on public.daily_test_questions
+  for select to authenticated using (
+    exists (
+      select 1 from public.daily_tests t
+      where t.id = daily_test_questions.daily_test_id
+        and (select private.can_access_batch(t.batch_id))
+        and (
+          (select private.current_app_role()) in ('super_admin', 'batch_admin')
+          or (
+            t.status = 'active'
+            and now() between t.window_start_at and t.window_end_at
+          )
+        )
+    )
+  );
+
+create policy daily_test_options_during_window on public.daily_test_options
+  for select to authenticated using (
+    exists (
+      select 1
+      from public.daily_test_questions q
+      join public.daily_tests t on t.id = q.daily_test_id
+      where q.id = daily_test_options.question_id
+        and (select private.can_access_batch(t.batch_id))
+        and (
+          (select private.current_app_role()) in ('super_admin', 'batch_admin')
+          or (
+            t.status = 'active'
+            and now() between t.window_start_at and t.window_end_at
+          )
+        )
+    )
+  );
+
+create policy daily_test_attempts_select_after_release on public.daily_test_attempts
+  for select to authenticated using (
+    (select private.can_access_student(student_id))
+    and (
+      (select private.current_app_role()) in ('super_admin', 'batch_admin')
+      or exists (
+        select 1 from public.daily_tests t
+        where t.id = daily_test_attempts.daily_test_id
+          and t.answer_release_at <= now()
+      )
+    )
+  );
+
+create policy daily_test_responses_select_after_release on public.daily_test_responses
+  for select to authenticated using (
+    exists (
+      select 1
+      from public.daily_test_attempts a
+      join public.daily_tests t on t.id = a.daily_test_id
+      where a.id = daily_test_responses.attempt_id
+        and (select private.can_access_student(a.student_id))
+        and (
+          (select private.current_app_role()) in ('super_admin', 'batch_admin')
+          or t.answer_release_at <= now()
+        )
+    )
+  );
+
+-- Fees, portfolio, badges, certificates, ranking, and showcase
+create policy fee_plans_select_scoped on public.fee_plans
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+create policy fee_installments_select_scoped on public.fee_installments
+  for select to authenticated using (
+    exists (
+      select 1 from public.fee_plans fp
+      where fp.id = fee_installments.fee_plan_id
+        and (select private.can_access_student(fp.student_id))
+    )
+  );
+
+create policy fee_payments_select_scoped on public.fee_payments
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+create policy portfolio_items_select_private_scoped on public.portfolio_items
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+create policy student_badges_select_scoped on public.student_badges
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+create policy certificates_select_scoped on public.certificates
+  for select to authenticated using ((select private.can_access_student(student_id)));
+
+create policy ranking_snapshots_select_batch on public.ranking_snapshots
+  for select to authenticated using ((select private.can_access_batch(batch_id)));
+
+create policy showcase_awards_select_batch on public.showcase_awards
+  for select to authenticated using (
+    (select private.can_access_student(student_id))
+  );
+
+-- Admin governance. No application-role write policy exists for audit logs.
+create policy testimonials_admin_scoped on public.testimonials
+  for select to authenticated using (
+    (select private.is_super_admin())
+    or (
+      (select private.current_app_role()) = 'batch_admin'
+      and student_id is not null
+      and (select private.can_access_student(student_id))
+    )
+  );
+
+create policy admin_audit_logs_read_scoped on public.admin_audit_logs
+  for select to authenticated using (
+    (select private.is_super_admin())
+    or (
+      (select private.current_app_role()) = 'batch_admin'
+      and batch_id = (select private.current_batch_id())
+    )
+  );
+
+create policy ai_proposals_read_scoped on public.ai_action_proposals
+  for select to authenticated using (
+    (select private.is_super_admin())
+    or (
+      (select private.current_app_role()) = 'batch_admin'
+      and batch_id = (select private.current_batch_id())
+    )
+  );
+
+-- No INSERT/UPDATE/DELETE policy is created for anon/authenticated on any
+-- application table. Mutations must go through the Worker authorization layer.
 
 -- 15. Seed 4 Fixed PKT Batches & 10 Approved Category A Tracks (plus 3 MS Office modules)
 insert into batches (code, group_label, start_time, end_time, sort_order) values
