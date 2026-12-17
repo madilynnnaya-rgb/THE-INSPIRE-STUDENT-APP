@@ -13,9 +13,5 @@
       "binding": "R2_PUBLIC",
       "bucket_name": "inspire-academy-public"
     }
-  ],
-  "observability": {
-    "enabled": true,
-    "head_sampling_rate": 1
-  }
+  ]
 }
