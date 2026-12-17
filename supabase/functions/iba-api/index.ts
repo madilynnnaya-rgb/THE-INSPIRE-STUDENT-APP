@@ -1066,10 +1066,11 @@ Deno.serve(async (req: Request) => {
         if(now.weekday===0||now.weekday===6) return fail("Daily tests are not scheduled on weekends.",409,origin);
         const {data:holiday}=await admin.from("academy_holidays").select("id").eq("holiday_date",now.dateStr).eq("is_active",true).maybeSingle();
         if(holiday) return fail("Daily tests are not scheduled on academy holidays.",409,origin);
-        const {data:test}=await admin.from("daily_tests").select("*").eq("batch_id",batch.id).eq("scheduled_for_date",now.dateStr).eq("status","active").maybeSingle();
+        const {data:test}=await admin.from("daily_tests").select("*").eq("batch_id",batch.id).eq("scheduled_for_date",now.dateStr).in("status",["scheduled","active"]).maybeSingle();
         if(!test) return fail("No active Daily Lecture Test is scheduled for this batch today.",404,origin);
         const nowMs=Date.now(),startMs=new Date(test.window_start_at).getTime(),endMs=new Date(test.window_end_at).getTime();
         if(nowMs<startMs||nowMs>=endMs) return fail("The 25-minute test window is not currently open.",409,origin);
+        if(test.status==="scheduled") await admin.from("daily_tests").update({status:"active"}).eq("id",test.id);
         const {data:existing}=await admin.from("daily_test_attempts").select("*").eq("daily_test_id",test.id).eq("student_id",c.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
         if(existing) return fail(existing.status==="in_progress"?"A test attempt is already active.":"This test has already been submitted.",409,origin);
         const {data:questions}=await admin.from("daily_test_questions").select("id").eq("daily_test_id",test.id).order("question_number");
