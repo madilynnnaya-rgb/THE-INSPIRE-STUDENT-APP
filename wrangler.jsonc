@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "the-inspire-student-app",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "r2_buckets": [
+    {
+      "binding": "R2_PRIVATE",
+      "bucket_name": "inspire-academy-private"
+    },
+    {
+      "binding": "R2_PUBLIC",
+      "bucket_name": "inspire-academy-public"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
+}
