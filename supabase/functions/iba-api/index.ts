@@ -365,11 +365,11 @@ async function publicHome() {
   };
 }
 async function publicResources() {
-  const { data, error } = await admin.from("blog_posts").select("id,slug,title_en,title_ur,excerpt_en,excerpt_ur,published_at,author_label").eq("status", "published").order("published_at", { ascending: false });
+  const { data, error } = await admin.from("blog_posts").select("id,slug,title_en,title_ur,excerpt_en,excerpt_ur,published_at,author_label,category,course_id").eq("status", "published").order("published_at", { ascending: false });
   if (error) throw error;
   return { articles: (data ?? []).map((p: any) => ({
-    id: p.id, slug: p.slug, title: p.title_en, titleUr: p.title_ur,
-    category: "", courseId: "", summary: p.excerpt_en ?? "", summaryUr: p.excerpt_ur ?? "",
+    id: p.id, slug: p.slug, title: p.title_en, titleUr: p.title_ur || p.title_en,
+    category: p.category ?? "Learning Resources", courseId: "", summary: p.excerpt_en ?? "", summaryUr: p.excerpt_ur || p.excerpt_en || "",
     readTime: "4 min", publishedAt: p.published_at ?? "",
   })) };
 }
@@ -1075,7 +1075,7 @@ async function adminContent(ctx: Ctx) {
     const {data:p}=await admin.from("profiles").select("full_name").eq("id",x.student_id).maybeSingle();
     mappedAwards.push({id:x.id,studentId:x.student_id,studentName:p?.full_name??"",awardType:x.award_type,periodLabel:`${x.period_start??""} – ${x.period_end??""}`,status:x.status,overrideReason:x.override_reason??""});
   }
-  const mappedBlogs=(blogs.data??[]).map((x:any)=>({id:x.id,title:x.title_en,courseId:courseId(courseById.get(x.course_id)?.slug??""),category:"",summary:x.excerpt_en??"",status:x.status,publishedAt:x.published_at}));
+  const mappedBlogs=(blogs.data??[]).map((x:any)=>({id:x.id,title:x.title_en,titleUr:x.title_ur,courseId:courseId(courseById.get(x.course_id)?.slug??""),category:x.category??"Learning Resources",summary:x.excerpt_en??"",summaryUr:x.excerpt_ur??"",status:x.status,publishedAt:x.published_at}));
   return {
     students:await Promise.all(profiles.map(enrichStudent)),
     certificates:mappedCerts,testimonials:mappedTestimonials,showcase:mappedShowcase,showcaseAwards:mappedAwards,
