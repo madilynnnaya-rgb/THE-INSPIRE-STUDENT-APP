@@ -318,9 +318,9 @@ async function createBatchAdmin(ctx: Ctx, body: any) {
 async function publicHome() {
   const [courses, week, month, testimonials, showcase, homePage] = await Promise.all([
     admin.from("courses").select("id,slug,name_en,name_ur,category,sort_order").eq("is_active", true).order("sort_order"),
-    admin.from("showcase_awards").select("*,profiles!showcase_awards_student_id_fkey(full_name,assigned_batch_id),ranking_snapshots(composite_score)").eq("award_type", "student_of_week").eq("status", "published").order("published_at", { ascending: false }).limit(1).maybeSingle(),
-    admin.from("showcase_awards").select("*,profiles!showcase_awards_student_id_fkey(full_name,assigned_batch_id),ranking_snapshots(composite_score)").eq("award_type", "student_of_month").eq("status", "published").order("published_at", { ascending: false }).limit(1).maybeSingle(),
-    admin.from("testimonials").select("id,display_name,quote_en,quote_ur").eq("status", "published").not("consent_recorded_at", "is", null).order("published_at", { ascending: false }).limit(8),
+    admin.from("showcase_awards").select("*,profiles!showcase_awards_student_id_fkey(full_name,assigned_batch_id),ranking_snapshots(composite_score)").eq("award_type", "student_of_week").eq("status", "approved").order("published_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("showcase_awards").select("*,profiles!showcase_awards_student_id_fkey(full_name,assigned_batch_id),ranking_snapshots(composite_score)").eq("award_type", "student_of_month").eq("status", "approved").order("published_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("testimonials").select("id,display_name,quote_en,quote_ur,batch_id,course_title_en").eq("status", "approved").not("consent_recorded_at", "is", null).order("published_at", { ascending: false }).limit(8),
     admin.from("portfolio_items").select("id,title,item_type,external_url,student_id").eq("visibility", "public_showcase").eq("consent_status", "approved").eq("status", "published").limit(8),
     admin.from("site_pages").select("content_json").eq("page_key", "home").eq("locale", "en").eq("status", "published").maybeSingle(),
   ]);
@@ -337,8 +337,9 @@ async function publicHome() {
     periodLabel: `${a.period_start ?? ""} – ${a.period_end ?? ""}`,
     isSample: false,
   } : null;
-  const publishedTestimonials = (testimonials.data ?? []).map((t: any) => ({
-    id: t.id, studentName: t.display_name, batchId: "", courseTitle: "", quote: t.quote_en,
+  const publishedTestimonials = await Promise.all((testimonials.data ?? []).map(async (t: any) => {
+    const {data:b}=t.batch_id?await admin.from("batches").select("sort_order").eq("id",t.batch_id).maybeSingle():{data:null};
+    return {id:t.id,studentName:t.display_name,batchId:b?uiBatchId(b.sort_order):"",courseTitle:t.course_title_en??"",quote:t.quote_en,quoteUr:t.quote_ur};
   }));
   const publishedShowcase = [];
   for (const item of showcase.data ?? []) {
@@ -1084,6 +1085,74 @@ async function adminContent(ctx: Ctx) {
       announcementBanner:home.announcementBanner??"",certificateSignatory:home.certificateSignatory??"Mr. Adeel Bhatti",
     },
   };
+}
+function slugify(value:string) {
+  return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||`article-${randomToken().slice(0,8)}`;
+}
+function pdfEscape(value:string) {
+  return value.replace(/[^\\x20-\\x7E]/g,"?").replace(/\\\\/g,"\\\\\\\\").replace(/\\(/g,"\\\\(").replace(/\\)/g,"\\\\)");
+}
+function makePdf(lines:string[]) {
+  const safe=lines.slice(0,48).map(pdfEscape);
+  let content="BT\n/F1 11 Tf\n50 790 Td\n14 TL\n";
+  for(const line of safe) content+=`(${line}) Tj\nT*\n`;
+  content+="ET";
+  const objects=[
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+  ];
+  let pdf="%PDF-1.4\n",offsets=[0];
+  for(let i=0;i<objects.length;i++){offsets.push(pdf.length);pdf+=`${i+1} 0 obj\n${objects[i]}\nendobj\n`;}
+  const xref=pdf.length;
+  pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
+  for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,"0")+" 00000 n \n";
+  pdf+=`trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new TextEncoder().encode(pdf);
+}
+function pdfResponse(lines:string[],filename:string,origin:string|null) {
+  return new Response(makePdf(lines),{status:200,headers:{
+    "content-type":"application/pdf","content-disposition":`attachment; filename="${filename}"`,
+    "cache-control":"no-store",...cors(origin),
+  }});
+}
+async function reportLines(ctx:Ctx,studentId:string,reportType:string,fromDate:string,toDate:string) {
+  const {data:profile}=await admin.from("profiles").select("*").eq("id",studentId).eq("role","student").maybeSingle();
+  if(!profile||!batchAllowed(ctx,profile.assigned_batch_id)) throw new Error("Student not found in your assigned batch.");
+  const student=await enrichStudent(profile);
+  const [attendance,typing,tests,payments,certs]=await Promise.all([
+    admin.from("attendance_records").select("*").eq("student_id",studentId).gte("instructional_date",fromDate).lte("instructional_date",toDate).order("instructional_date"),
+    admin.from("typing_sessions").select("*").eq("student_id",studentId).gte("instructional_date",fromDate).lte("instructional_date",toDate).order("instructional_date"),
+    admin.from("daily_test_attempts").select("score_percent,status,submitted_at,daily_tests!inner(scheduled_for_date)").eq("student_id",studentId).gte("daily_tests.scheduled_for_date",fromDate).lte("daily_tests.scheduled_for_date",toDate),
+    admin.from("fee_payments").select("*").eq("student_id",studentId).gte("paid_at",new Date(fromDate+"T00:00:00+05:00").toISOString()).lte("paid_at",new Date(toDate+"T23:59:59+05:00").toISOString()).order("paid_at"),
+    admin.from("certificates").select("*").eq("student_id",studentId).order("issue_date",{ascending:false}),
+  ]);
+  const present=(attendance.data??[]).filter((x:any)=>["present","late"].includes(x.status)).length;
+  const absent=(attendance.data??[]).filter((x:any)=>x.status==="absent").length;
+  const leave=(attendance.data??[]).filter((x:any)=>x.status==="leave").length;
+  const avg=(rows:any[],field:string)=>rows.length?rows.reduce((n,x)=>n+Number(x[field]??0),0)/rows.length:0;
+  const lines=[
+    "THE INSPIRE BUSINESS ACADEMY — STUDENT REPORT",
+    `Student: ${student.fullName} | Roll No: ${student.rollNo}`,
+    `Batch: ${student.batchId} | Period: ${fromDate} to ${toDate}`,
+    `Report: ${reportType}`,
+    "----------------------------------------------",
+  ];
+  if(reportType==="attendance"||reportType==="weekly-student"||reportType==="daily-batch") lines.push(`Attendance: Present/Late ${present}, Absent ${absent}, Leave ${leave}, Overall ${student.attendancePct}%`);
+  if(reportType==="typing"||reportType==="weekly-student") lines.push(`English typing: ${student.englishWpm} WPM, ${student.englishAccuracy}% accuracy`,`Urdu typing: ${student.urduWpm} WPM, ${student.urduAccuracy}% accuracy`,`Completed sessions in period: ${(typing.data??[]).filter((x:any)=>x.status==="completed").length}`);
+  if(reportType==="daily-tests"||reportType==="weekly-student") lines.push(`Daily tests completed: ${(tests.data??[]).filter((x:any)=>x.status==="submitted").length}`,`Average test score: ${student.dailyTestAvgPct}%`);
+  if(reportType==="fees") {
+    lines.push(`Total paid in period: Rs.${(payments.data??[]).reduce((n:number,x:any)=>n+Number(x.amount_paid??0),0)}/-`,`Current balance: Rs.${student.feesDuePkr}/-`);
+    for(const p of payments.data??[])lines.push(`Receipt ${p.receipt_number??""}: Rs.${p.amount_paid} — ${p.period_covered??""} — ${p.status}`);
+  }
+  if(reportType==="certificates") {
+    lines.push(`Composite score: ${student.compositeScore}`,`Overall badge: ${student.masteryBadge}`);
+    for(const cert of certs.data??[])lines.push(`${cert.credential_title} — ${cert.issue_date} — ${cert.status}`);
+  }
+  lines.push(`Composite score: ${student.compositeScore}`,`Overall mastery badge: ${student.masteryBadge}`);
+  return {student,lines,attendance:attendance.data??[],typing:typing.data??[],tests:tests.data??[],payments:payments.data??[]};
 }
 Deno.serve(async (req: Request) => {
   const origin=req.headers.get("origin");
