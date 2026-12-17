@@ -1834,6 +1834,178 @@ Deno.serve(async (req: Request) => {
       }
       if(path==="/api/admin/courses"&&method==="GET") return json(await adminCourses(c),200,origin);
       if(path==="/api/admin/diaries"&&method==="GET") return json(await adminDiaries(c),200,origin);
+      if(path==="/api/admin/fees/record"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const studentId=String(body.studentId??"");
+        const {data:student}=await admin.from("profiles").select("*").eq("id",studentId).eq("role","student").maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Student not found in your assigned batch.",404,origin);
+        const amount=Math.max(0,Number(body.amountPkr)||0);
+        if(amount<=0) return fail("Enter a payment amount greater than zero.",400,origin);
+        const {data:plan}=await admin.from("fee_plans").select("*").eq("student_id",studentId).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle();
+        if(!plan) return fail("Create a fee plan or installment for this student before recording a payment.",409,origin);
+        const {data:installment}=await admin.from("fee_installments").select("*").eq("fee_plan_id",plan.id).eq("period_label",String(body.monthLabel??"")).in("status",["pending","partial","overdue"]).maybeSingle();
+        const receiptNo="IBA-"+pktParts().dateStr.replaceAll("-","")+"-"+randomToken().slice(0,8).toUpperCase();
+        const {data:payment,error}=await admin.from("fee_payments").insert({
+          fee_plan_id:plan.id,installment_id:installment?.id??null,student_id:studentId,
+          amount_paid:amount,currency:"PKR",paid_at:new Date().toISOString(),
+          period_covered:String(body.monthLabel??""),payment_method:String(body.method??"Cash"),
+          receipt_number:receiptNo,status:"paid",recorded_by:c.user.id,updated_by:c.user.id,
+        }).select("*").single();
+        if(error) throw error;
+        if(installment) {
+          const {data:prior}=await admin.from("fee_payments").select("amount_paid").eq("installment_id",installment.id).eq("status","paid");
+          const total=(prior??[]).reduce((n:number,x:any)=>n+Number(x.amount_paid??0),0);
+          await admin.from("fee_installments").update({status:total>=Number(installment.amount_due)?"paid":"partial"}).eq("id",installment.id);
+        }
+        await logAudit(c,"fee.payment_recorded","fee_payments",payment.id,student.assigned_batch_id,null,payment);
+        return json({transaction:{id:payment.id,receiptNo,amountPkr:amount,monthLabel:payment.period_covered,method:payment.payment_method,status:"Recorded"}},201,origin);
+      }
+      if(path==="/api/admin/fees/installments"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const studentId=String(body.studentId??"");
+        const {data:student}=await admin.from("profiles").select("*").eq("id",studentId).eq("role","student").maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Student not found in your assigned batch.",404,origin);
+        const amount=Math.max(0,Number(body.amountDuePkr)||0);
+        const dueDate=String(body.dueDate??"");
+        if(amount<=0||dueDate.length!==10) return fail("Enter a valid installment amount and due date.",400,origin);
+        let {data:plan}=await admin.from("fee_plans").select("*").eq("student_id",studentId).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle();
+        if(!plan) {
+          const {data:newPlan,error}=await admin.from("fee_plans").insert({student_id:studentId,currency:"PKR",total_fee:0,discount_amount:0,adjustment_amount:0,status:"active",effective_from:pktParts().dateStr,created_by:c.user.id}).select("*").single();
+          if(error) throw error;
+          plan=newPlan;
+        }
+        const {data:last}=await admin.from("fee_installments").select("sequence_no").eq("fee_plan_id",plan.id).order("sequence_no",{ascending:false}).limit(1).maybeSingle();
+        const {data:item,error}=await admin.from("fee_installments").insert({
+          fee_plan_id:plan.id,sequence_no:Number(last?.sequence_no??0)+1,
+          period_label:String(body.periodLabel??"").trim(),due_date:dueDate,amount_due:amount,status:"pending",
+        }).select("*").single();
+        if(error) throw error;
+        const {data:all}=await admin.from("fee_installments").select("amount_due").eq("fee_plan_id",plan.id).neq("status","voided");
+        const total=(all??[]).reduce((n:number,x:any)=>n+Number(x.amount_due??0),0);
+        await admin.from("fee_plans").update({total_fee:total,updated_by:c.user.id}).eq("id",plan.id);
+        await logAudit(c,"fee.installment_created","fee_installments",item.id,student.assigned_batch_id,null,item);
+        return json({installment:{id:item.id,periodLabel:item.period_label,dueDate:item.due_date,amountDuePkr:Number(item.amount_due),status:item.status}},201,origin);
+      }
+      const feeReceiptMatch=path.match(new RegExp("^/api/admin/fees/receipt/([^/]+)$"));
+      if(feeReceiptMatch&&method==="GET") {
+        const {data:payment}=await admin.from("fee_payments").select("*").eq("id",feeReceiptMatch[1]).maybeSingle();
+        if(!payment) return fail("Payment receipt not found.",404,origin);
+        const {data:student}=await admin.from("profiles").select("full_name,student_code,assigned_batch_id").eq("id",payment.student_id).maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Receipt is outside your assigned batch.",403,origin);
+        const {data:batch}=await admin.from("batches").select("sort_order").eq("id",student.assigned_batch_id).maybeSingle();
+        return pdfResponse(["THE INSPIRE BUSINESS ACADEMY","OFFICIAL PAYMENT RECEIPT","Receipt No: "+payment.receipt_number,"Student: "+student.full_name+" ("+student.student_code+")","Batch: "+(batch?uiBatchId(batch.sort_order):""),"Amount: Rs."+payment.amount_paid+"/-","Period: "+(payment.period_covered??""),"Method: "+(payment.payment_method??""),"Paid At: "+payment.paid_at,"Status: "+payment.status],"iba-receipt-"+(payment.receipt_number??payment.id)+".pdf",origin);
+      }
+      const feeMatch=path.match(new RegExp("^/api/admin/fees/([^/]+)$"));
+      if(feeMatch&&method==="PATCH") {
+        const body=await req.json().catch(()=>({}));
+        const {data:before}=await admin.from("fee_payments").select("*").eq("id",feeMatch[1]).maybeSingle();
+        if(!before) return fail("Payment transaction not found.",404,origin);
+        const {data:student}=await admin.from("profiles").select("assigned_batch_id").eq("id",before.student_id).maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Payment is outside your assigned batch.",403,origin);
+        if(before.status==="voided") return fail("This transaction is already voided.",409,origin);
+        const {data:after,error}=await admin.from("fee_payments").update({status:"voided",voided_at:new Date().toISOString(),void_reason:String(body.voidReason??"").trim(),updated_by:c.user.id}).eq("id",before.id).select("*").single();
+        if(error) throw error;
+        if(before.installment_id) {
+          const {data:payments}=await admin.from("fee_payments").select("amount_paid").eq("installment_id",before.installment_id).eq("status","paid");
+          const {data:inst}=await admin.from("fee_installments").select("amount_due").eq("id",before.installment_id).maybeSingle();
+          const total=(payments??[]).reduce((n:number,x:any)=>n+Number(x.amount_paid??0),0);
+          if(inst) await admin.from("fee_installments").update({status:total>=Number(inst.amount_due)?"paid":total>0?"partial":"pending"}).eq("id",before.installment_id);
+        }
+        await logAudit(c,"fee.payment_voided","fee_payments",before.id,student.assigned_batch_id,before,after,String(body.voidReason??""));
+        return json({transaction:{id:after.id,status:"Voided",voidReason:after.void_reason}},200,origin);
+      }
+      if(path==="/api/admin/certificates"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const studentId=String(body.studentId??"");
+        const {data:student}=await admin.from("profiles").select("*").eq("id",studentId).eq("role","student").maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Student not found in your assigned batch.",404,origin);
+        const title=String(body.credentialTitle??"").trim();
+        if(!title) return fail("Credential title is required.",400,origin);
+        if(/typing/i.test(title)) {
+          const {data:attempts}=await admin.from("typing_course_attempts").select("round_id").eq("student_id",studentId).eq("passed",true);
+          const {data:rounds}=await admin.from("typing_course_rounds").select("id").eq("is_active",true);
+          const passed=new Set((attempts??[]).map((x:any)=>x.round_id));
+          if((rounds??[]).length!==10||(rounds??[]).some((x:any)=>!passed.has(x.id))) return fail("Bilingual Typing course certificate requires all 10 rounds to be passed.",409,origin);
+        }
+        const id=crypto.randomUUID();
+        const code=(await hmacHex("certificate:"+id)).slice(0,32).toUpperCase();
+        const {data:page}=await admin.from("site_pages").select("content_json").eq("page_key","home").eq("locale","en").maybeSingle();
+        const signatory=page?.content_json?.certificateSignatory??"Mr. Adeel Bhatti";
+        const {data:certificate,error}=await admin.from("certificates").insert({
+          id,student_id:studentId,certificate_type:"course_completion",credential_title:title,
+          issue_date:pktParts().dateStr,signatory_name:signatory,signatory_role:"CEO & Lead Instructor",
+          verification_nonce_hash:await textHash(code),status:"active",issued_by:c.user.id,
+        }).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"certificate.issued","certificates",certificate.id,student.assigned_batch_id,null,certificate);
+        return json({certificateId:certificate.id,verificationCode:code},201,origin);
+      }
+      const revokeCertMatch=path.match(new RegExp("^/api/admin/certificates/([^/]+)/revoke$"));
+      if(revokeCertMatch&&method==="PATCH") {
+        const body=await req.json().catch(()=>({}));
+        const {data:before}=await admin.from("certificates").select("*").eq("id",revokeCertMatch[1]).maybeSingle();
+        if(!before) return fail("Certificate not found.",404,origin);
+        const {data:student}=await admin.from("profiles").select("assigned_batch_id").eq("id",before.student_id).maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Certificate is outside your assigned batch.",403,origin);
+        const {data:after,error}=await admin.from("certificates").update({status:"revoked",revoked_at:new Date().toISOString(),revocation_reason:String(body.revocationReason??"").trim()}).eq("id",before.id).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"certificate.revoked","certificates",before.id,student.assigned_batch_id,before,after);
+        return json({ok:true},200,origin);
+      }
+      const certificatePdfMatch=path.match(new RegExp("^/api/admin/certificates/([^/]+)/pdf$"));
+      if(certificatePdfMatch&&method==="GET") {
+        const {data:cert}=await admin.from("certificates").select("*").eq("id",certificatePdfMatch[1]).maybeSingle();
+        if(!cert) return fail("Certificate not found.",404,origin);
+        const {data:student}=await admin.from("profiles").select("full_name,student_code,assigned_batch_id").eq("id",cert.student_id).maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Certificate is outside your assigned batch.",403,origin);
+        const code=(await hmacHex("certificate:"+cert.id)).slice(0,32).toUpperCase();
+        if(await textHash(code)!==cert.verification_nonce_hash) return fail("Certificate verification data is invalid.",500,origin);
+        return pdfResponse(["THE INSPIRE BUSINESS ACADEMY","CERTIFICATE OF ACHIEVEMENT","This certifies that "+student.full_name,"Roll No: "+student.student_code,"has successfully completed: "+cert.credential_title,"Issue Date: "+cert.issue_date,"Verification Code: "+code,"Status: "+cert.status,"Signed: "+cert.signatory_name,cert.signatory_role??""],"iba-certificate-"+cert.id+".pdf",origin);
+      }
+      const studentCertificatePdfMatch=path.match(new RegExp("^/api/student/certificates/([^/]+)/pdf$"));
+      if(studentCertificatePdfMatch&&method==="GET") {
+        const {data:cert}=await admin.from("certificates").select("*").eq("id",studentCertificatePdfMatch[1]).eq("student_id",c.user.id).maybeSingle();
+        if(!cert) return fail("Certificate not found.",404,origin);
+        const {data:student}=await admin.from("profiles").select("full_name,student_code").eq("id",c.user.id).single();
+        const code=(await hmacHex("certificate:"+cert.id)).slice(0,32).toUpperCase();
+        return pdfResponse(["THE INSPIRE BUSINESS ACADEMY","CERTIFICATE OF ACHIEVEMENT","This certifies that "+student.full_name,"Roll No: "+student.student_code,"has successfully completed: "+cert.credential_title,"Issue Date: "+cert.issue_date,"Verification Code: "+code,"Status: "+cert.status,"Signed: "+cert.signatory_name,cert.signatory_role??""],"iba-certificate-"+cert.id+".pdf",origin);
+      }
+      if(path==="/api/admin/reports/preview"&&method==="GET") {
+        const batch=await batchFromUi(url.searchParams.get("batchId")??"BATCH_1");
+        if(!batch||!batchAllowed(c,batch.id)) return fail("You cannot access this batch.",403,origin);
+        const today=pktParts().dateStr;
+        const defaultFrom=new Date(Date.now()-6*86400000).toISOString().slice(0,10);
+        const fromDate=url.searchParams.get("fromDate")||defaultFrom;
+        const toDate=url.searchParams.get("toDate")||today;
+        const {data:profiles}=await admin.from("profiles").select("id,full_name,student_code").eq("role","student").eq("assigned_batch_id",batch.id).order("full_name");
+        const students=(profiles??[]).map((p:any)=>({id:p.id,rollNo:p.student_code,fullName:p.full_name}));
+        const studentId=url.searchParams.get("studentId")||students[0]?.id;
+        if(!studentId) return json({fromDate,toDate,students,previewLines:["No students are assigned to this batch yet."]},200,origin);
+        const result=await reportLines(c,studentId,url.searchParams.get("reportType")??"weekly-student",fromDate,toDate);
+        return json({fromDate,toDate,students,previewLines:result.lines},200,origin);
+      }
+      if(path==="/api/admin/reports/whatsapp"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const {data:student}=await admin.from("profiles").select("*").eq("id",String(body.studentId??"")).eq("role","student").maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Student not found in your assigned batch.",404,origin);
+        const today=pktParts().dateStr;
+        const from=new Date(Date.now()-6*86400000).toISOString().slice(0,10);
+        const result=await reportLines(c,student.id,String(body.reportType??"weekly-student"),from,today);
+        const custom=String(body.customNote??"").trim();
+        const prefilledText=[...result.lines,custom?"Note: "+custom:"","This report was prepared by The Inspire Business Academy. Please contact the academy for any clarification."].filter(Boolean).join("\n");
+        const phone=String(student.father_phone??student.phone??"").replace(/\D/g,"");
+        const waUrl=phone?"https://wa.me/"+phone+"?text="+encodeURIComponent(prefilledText):"";
+        return json({waUrl,guardianPhone:student.father_phone??student.phone??"",prefilledText,manualAttachmentReminder:"Download the PDF report, attach it manually in WhatsApp, and press Send yourself."},200,origin);
+      }
+      if(path==="/api/admin/reports/pdf"&&method==="GET") {
+        const studentId=url.searchParams.get("studentId")??"";
+        const reportType=url.searchParams.get("reportType")??"weekly-student";
+        const fromDate=url.searchParams.get("fromDate")??new Date(Date.now()-6*86400000).toISOString().slice(0,10);
+        const toDate=url.searchParams.get("toDate")??pktParts().dateStr;
+        if(!studentId) return fail("Select a student before downloading a report.",400,origin);
+        const result=await reportLines(c,studentId,reportType,fromDate,toDate);
+        return pdfResponse(result.lines,"iba-"+reportType+"-"+result.student.rollNo+".pdf",origin);
+      }
       if(path==="/api/admin/fees"&&method==="GET") return json(await adminFees(c),200,origin);
       if(path==="/api/admin/content"&&method==="GET") return json(await adminContent(c),200,origin);
       if(path==="/api/admin/ai"&&method==="GET") return json({proposals:[]},200,origin);
