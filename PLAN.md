@@ -1,6 +1,6 @@
 # THE INSPIRE STUDENT APP — Master Delivery Plan
 
-Last reviewed: 2026-12-18 (UTC)
+Last reviewed: 2026-12-18 (UTC) — continuation audit
 Repository: https://github.com/madilynnnaya-rgb/THE-INSPIRE-STUDENT-APP
 Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
@@ -10,8 +10,8 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
 - [x] GitHub repository connected and current source inspected.
 - [x] Supabase project confirmed `ACTIVE_HEALTHY`.
-- [x] Initial database migrations are applied (through migration 0012 at last check).
-- [x] Supabase Edge Function `iba-api` exists and is ACTIVE (version 34 at last check).
+- [x] Supabase migration registry currently reports 14 applied migrations (latest applied timestamp `20261217212229`).
+- [x] Supabase Edge Function `iba-api` exists and is ACTIVE (version 40, re-verified during continuation audit).
 - [ ] Full application build, type-check and automated test suite verified.
 - [ ] Production Cloudflare deployment verified against current GitHub commit.
 - [ ] R2 buckets and upload/download lifecycle verified.
@@ -129,8 +129,8 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
 ## Known findings / current notes
 
-1. Supabase project is `ACTIVE_HEALTHY`; `iba-api` is ACTIVE (version 40 at last check).
-2. Supabase has 14 applied migrations, all 48 public tables have RLS enabled, and latest security/performance/health checks returned no findings.
+1. Supabase project is `ACTIVE_HEALTHY`; `iba-api` is ACTIVE at version 40 (re-verified 2026-12-18).
+2. Supabase migration registry reports 14 applied migrations. The latest table inventory and advisor query are clean: security, performance and health checks report no findings. Read-only SQL confirms 4 batches, 10 courses, 3 course modules; `auth.users`, `profiles`, `media_objects` are empty and `academy_bootstrap` has 0 allowlist rows.
 3. Pages Functions are enabled. The latest Pages deployment for commit `f9fdc99db31712da94cfccba81e45e5f63e8ccc4` completed successfully; build logs confirm Worker compilation and asset publication.
 4. Both R2 buckets are present and bound. Public runtime variables are now declared in `wrangler.jsonc`; Turnstile's public site key is supplied via `.env.production`. Required secret names exist in Pages config but their values are masked; runtime health/auth/Turnstile verification remains pending. Only `pages.dev` is attached; no custom domain is configured.
 5. Student learning, portfolio, diary, typing-course, admin dashboard and admin content API response contracts have been aligned with the current frontend. Category A server grading exists, but no 10-round question bank is seeded and no admin JSON import UI/API is complete. Local type-check, automated tests and live browser workflows remain unverified.
@@ -148,3 +148,16 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - 2026-12-18: Deployed `iba-api` through version 40; added server-side grading for 10-question typing-course rounds and corrected student/admin response mappings.
 - 2026-12-18: Latest Cloudflare Pages deployment succeeded on commit `f9fdc99db31712da94cfccba81e45e5f63e8ccc4`; Worker compiled and assets published.
 - 2026-12-18: Found `academy_bootstrap` has no owner allowlist row. First Super Admin invitation is blocked until the academy owner's email is configured.
+
+
+## Continuation audit (2026-12-18)
+
+- [x] Re-verified repository default branch `main` and GitHub push/admin permission.
+- [x] Re-verified Supabase project `dtdlnwfztuwciqoxdimn` is `ACTIVE_HEALTHY`.
+- [x] Re-verified 14 applied migrations and `iba-api` Edge Function ACTIVE at version 40.
+- [x] Re-ran Supabase issue checks: security, performance and health all `complete`, with no findings.
+- [x] Re-checked live row counts: 4 batches, 10 courses, 3 course modules; no Auth users, profiles or media objects yet; bootstrap allowlist is empty.
+- [ ] Configure first-owner bootstrap allowlist and provision the first Super Admin (requires the academy owner's email address; do not invent an identity).
+- [ ] Continue endpoint-by-endpoint API contract audit and implement missing functionality before marking features complete.
+- [ ] Resolve migration filename numbering collisions in repository history: two files are named `0012_*` and two are named `0013_*`; registry uses timestamp versions, but future migration filenames must use the next unique sequence and be kept unambiguous.
+
