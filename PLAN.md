@@ -24,7 +24,7 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [x] Inspect existing React + TypeScript + Vite application and project configuration.
 - [ ] Verify package install, TypeScript lint, production build and domain unit tests.
 - [ ] Add/verify CI workflow that runs lint, tests and build on every push.
-- [ ] Confirm Cloudflare build command, output directory, deployment target and current live commit.
+- [x] Confirm Cloudflare Pages build command (`npm run build`), output directory (`dist`), GitHub `main` integration and Pages Functions target.
 - [ ] Ensure no secrets or service-role credentials are committed to Git.
 - [ ] Verify source maps, error handling, security headers and production cache policy.
 
@@ -41,7 +41,7 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [ ] Verify no public/self-service student registration.
 - [ ] Verify activation/reset tokens are single-use and plaintext passwords are never stored or exposed.
 - [ ] Verify append-only audit trail and sensitive-action confirmation.
-- [ ] Resolve remaining Supabase advisor findings and re-run security/performance/health checks.
+- [x] Resolve duplicate holiday index finding; re-run Supabase security/performance/health checks (no findings returned).
 
 ## 3. Supabase API / Edge Function
 
@@ -66,13 +66,13 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
 - [ ] Inspect the actual deployed Cloudflare Pages/Workers resources and current custom domain.
 - [ ] Confirm whether the app is deployed as Pages or Workers; reconcile this with `wrangler.jsonc` and the Express server entrypoint.
-- [ ] Create/verify private bucket `inspire-academy-private`.
-- [ ] Create/verify public bucket `inspire-academy-public` only for explicitly consented public assets.
-- [ ] Bind R2 buckets to the actual production Worker.
+- [x] Verify private bucket `inspire-academy-private` exists.
+- [x] Verify public bucket `inspire-academy-public` exists (public objects still require consent and safe publication workflow).
+- [x] Verify Pages production config binds `R2_PRIVATE` and `R2_PUBLIC` to the two existing buckets.
 - [ ] Implement/verify secure upload Worker with Supabase JWT validation, role/batch scope, MIME sniffing, size limits and image re-encoding.
 - [ ] Implement/verify private signed download or authenticated media delivery.
 - [ ] Verify diary image max 1.5 MB, portfolio image max 5 MB and per-student quota.
-- [ ] Configure production environment variables and secrets without exposing service-role keys to browser code.
+- [ ] Production plain-text variables (`SUPABASE_URL`, publishable key, `PUBLIC_APP_ORIGIN`, Turnstile site key) have been configured. Secret values are intentionally masked by Cloudflare and the app has not yet passed a live `/api/health` and Turnstile verification test; keep this unchecked until runtime verification.
 - [ ] Verify Turnstile server-side validation and rate limiting.
 - [ ] Verify public/private cache controls and prevent private portal/API caching.
 
@@ -128,15 +128,19 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
 ## Known findings / current notes
 
-1. Supabase project is healthy and its Edge Function `iba-api` is ACTIVE.
-2. Supabase advisor previously reported one duplicate index on `academy_holidays`; migration 0012 removed the redundant standalone index. Re-run advisors to confirm closure.
-3. Repository `wrangler.jsonc` currently declares `pages_build_output_dir: ./dist` and two R2 bindings, while `package.json` also defines an Express `server.ts` entrypoint. The actual deployed target and server routing still need verification before treating production API routing as complete.
-4. `.env.example` documents expected variables but does not prove production values are configured. Verify values and bindings in Cloudflare/Supabase dashboards; never write secret values into this file.
-5. The current code/API changes have not yet passed a complete local build, automated test suite, live browser workflow, or production acceptance test. Keep these unchecked until verified.
+1. Supabase project is `ACTIVE_HEALTHY`; `iba-api` is ACTIVE (version 34 at last check).
+2. Supabase advisor reported one duplicate index; migration 0012 removed it and the follow-up Supabase checks returned no findings.
+3. Pages Functions are enabled in the successful deployment. A malformed media route regex and a future compatibility date were fixed; the Pages deployment for commit `c1966a37f60f75f0fdbefdc1610570d9cbffc39b` completed successfully. A subsequent environment-variable patch means a fresh deployment is still required to test those values in the runtime.
+4. Cloudflare Pages currently has only the `pages.dev` hostname; no custom domain is attached. Production plain-text API/site variables have been added. Secret values remain masked and must be validated by runtime checks; never write secrets into Git.
+5. Cloudflare production build and deployment succeeded after the two fixes, but local TypeScript lint, automated test suite, live API/auth/media workflows and production acceptance have not yet been verified.
 
 ## Change log
 
 - 2026-12-18: Created this tracked master plan.
 - 2026-12-18: Verified Supabase project status ACTIVE_HEALTHY; migrations through 0011 and Edge Function `iba-api` version 34 were present.
 - 2026-12-18: Added migration 0012 to remove duplicate holiday index; migration application returned success.
-- 2026-12-18: Supabase warning-level advisor reported duplicate holiday index before cleanup; follow-up advisor check remains pending.
+- 2026-12-18: Follow-up Supabase security/performance/health checks returned no issues; all listed public tables have RLS enabled.
+- 2026-12-18: Verified both R2 buckets exist and are bound in Cloudflare Pages production config.
+- 2026-12-18: Fixed malformed `/api/media/:id` route regex and unsupported future compatibility date; Cloudflare Pages build and deployment succeeded on commit `c1966a37f60f75f0fdbefdc1610570d9cbffc39b`.
+- 2026-12-18: Added production plain-text Supabase URL/publishable key, app origin and Turnstile site key; redeployment and runtime checks remain pending.
+- 2026-12-18: Found `academy_bootstrap` has no owner allowlist row. First Super Admin invitation is blocked until the academy owner's email is configured.
