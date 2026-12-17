@@ -7,6 +7,7 @@ export interface Env {
   PUBLIC_APP_ORIGIN: string;
   PUBLIC_MEDIA_BASE_URL?: string;
   TURNSTILE_SECRET_KEY?: string;
+  IBA_WORKER_SHARED_SECRET?: string;
 }
 interface R2ObjectLike {
   body: ReadableStream;
@@ -77,6 +78,28 @@ export default {
     headers.set("content-type", request.headers.get("content-type") || "application/json");
     headers.set("accept", request.headers.get("accept") || "application/json");
     headers.set("x-client-info", "the-inspire-student-app-cloudflare-pages-function");
+
+    if (url.pathname === "/api/inquiries" && request.method === "POST") {
+      if (!env.TURNSTILE_SECRET_KEY || !env.IBA_WORKER_SHARED_SECRET) {
+        return json({ error: "Admissions security verification is not configured." }, 503, allowedOrigin);
+      }
+      const submitted = await request.clone().json().catch(() => ({})) as { turnstileToken?: string };
+      const token = String(submitted.turnstileToken || "");
+      if (!token) return json({ error: "Please complete the human verification check." }, 400, allowedOrigin);
+      const form = new FormData();
+      form.set("secret", env.TURNSTILE_SECRET_KEY);
+      form.set("response", token);
+      const ip = request.headers.get("cf-connecting-ip");
+      if (ip) form.set("remoteip", ip);
+      const verifyResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        body: form,
+      });
+      const verification = await verifyResponse.json() as { success?: boolean };
+      if (!verification.success) return json({ error: "Human verification failed. Please try again." }, 400, allowedOrigin);
+      headers.set("x-iba-worker-secret", env.IBA_WORKER_SHARED_SECRET);
+      headers.set("x-iba-turnstile-verified", "true");
+    }
 
     const init: RequestInit = { method: request.method, headers };
     if (request.method !== "GET" && request.method !== "HEAD") init.body = request.body;
