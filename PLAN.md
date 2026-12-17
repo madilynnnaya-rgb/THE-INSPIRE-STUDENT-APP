@@ -155,9 +155,25 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [x] Re-verified repository default branch `main` and GitHub push/admin permission.
 - [x] Re-verified Supabase project `dtdlnwfztuwciqoxdimn` is `ACTIVE_HEALTHY`.
 - [x] Re-verified 14 applied migrations and `iba-api` Edge Function ACTIVE at version 40.
-- [x] Re-ran Supabase issue checks: security, performance and health all `complete`, with no findings.
-- [x] Re-checked live row counts: 4 batches, 10 courses, 3 course modules; no Auth users, profiles or media objects yet; bootstrap allowlist is empty.
-- [ ] Configure first-owner bootstrap allowlist and provision the first Super Admin (requires the academy owner's email address; do not invent an identity).
+- [x] Re-ran the Supabase security advisor: one warning remains (`auth_leaked_password_protection` disabled); other advisor categories were not re-run in this pass.
+- [x] Re-checked live data: 4 batches, 10 courses, 3 course modules; the confirmed owner Auth user existed without a profile, so the active Super Admin profile has now been provisioned; `media_objects` remains empty and the bootstrap row is claimed.
+- [x] Configure the owner bootstrap record and provision the first Super Admin profile using the already-existing confirmed Auth user. Owner login remains unverified because no sign-in has yet occurred.
 - [ ] Continue endpoint-by-endpoint API contract audit and implement missing functionality before marking features complete.
 - [ ] Resolve migration filename numbering collisions in repository history: two files are named `0012_*` and two are named `0013_*`; registry uses timestamp versions, but future migration filenames must use the next unique sequence and be kept unambiguous.
 
+
+
+## Owner provisioning and API authentication repair (2026-12-18)
+
+- [x] Verified the owner email already had a confirmed Supabase Auth user; did not create a duplicate or change its password.
+- [x] Created and verified the matching `profiles` row with role `super_admin`, status `active`, and name Mr. Adeel Bhatti.
+- [x] Configured `academy_bootstrap` with the confirmed owner email and marked the one-time claim consumed.
+- [x] Verified the owner profile and bootstrap record by joining `auth.users`, `profiles` and `academy_bootstrap`.
+- [x] Updated the Cloudflare Worker to send the Supabase publishable key in `apikey` and forward only real user Authorization headers; the Worker no longer depends on the empty `SUPABASE_ANON_JWT` variable.
+- [x] Updated `iba-api` to accept anonymous requests using the publishable key while continuing to validate user JWTs with `authClient.auth.getUser` and enforce profile/role checks in code.
+- [x] Deployed `iba-api` version 41 with `verify_jwt=false`; the function performs its own session validation. Student/admin routes retain explicit role guards.
+- [ ] Verify production login and public API behavior after the Pages deployment for commit `048607ac27136c1ac9e4f411e252b33c80192c22` completes.
+- [ ] Configure the remaining Cloudflare secrets `IBA_WORKER_SHARED_SECRET` and `TURNSTILE_SECRET_KEY` for secure media completion and admissions verification. Both are currently empty in production and preview.
+- [ ] Enable Supabase Auth leaked-password protection; the security advisor currently reports it disabled.
+- [ ] Verify owner login manually. The existing Auth user has a password hash but has never successfully signed in; do not reset or replace the password without the owner's request.
+- [ ] Continue API route contract, media compression, synthetic role-isolation and full acceptance testing.
