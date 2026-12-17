@@ -2007,6 +2007,123 @@ Deno.serve(async (req: Request) => {
         return pdfResponse(result.lines,"iba-"+reportType+"-"+result.student.rollNo+".pdf",origin);
       }
       if(path==="/api/admin/fees"&&method==="GET") return json(await adminFees(c),200,origin);
+      if(path==="/api/admin/testimonials"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const publish=Boolean(body.publishNow);
+        const consent=Boolean(body.consentConfirmed);
+        if(publish&&!consent) return fail("Record the student's explicit consent before publishing a testimonial.",409,origin);
+        const batch=await batchFromUi(String(body.batchId??""));
+        if(batch&&!batchAllowed(c,batch.id)) return fail("You cannot publish a testimonial for another batch.",403,origin);
+        const {data:item,error}=await admin.from("testimonials").insert({
+          display_name:String(body.studentName??"").trim(),quote_en:String(body.quote??"").trim(),quote_ur:"",
+          batch_id:batch?.id??null,course_title_en:String(body.courseTitle??""),
+          consent_recorded_at:consent?new Date().toISOString():null,
+          status:publish&&consent?"approved":"pending",created_by:c.user.id,approved_by:publish?c.user.id:null,
+          published_at:publish?new Date().toISOString():null,
+        }).select("*").single();
+        if(error) throw error;
+        await logAudit(c,publish?"testimonial.published":"testimonial.created","testimonials",item.id,batch?.id??null,null,item);
+        return json({testimonial:item},201,origin);
+      }
+      const testimonialMatch=path.match(new RegExp("^/api/admin/testimonials/([^/]+)$"));
+      if(testimonialMatch&&method==="PATCH") {
+        const body=await req.json().catch(()=>({}));
+        const {data:before}=await admin.from("testimonials").select("*").eq("id",testimonialMatch[1]).maybeSingle();
+        if(!before) return fail("Testimonial not found.",404,origin);
+        if(c.profile.role==="batch_admin"&&before.batch_id!==c.profile.assigned_batch_id) return fail("Testimonial is outside your assigned batch.",403,origin);
+        const requested=String(body.status??"Draft");
+        const status=requested==="Published"?"approved":requested==="Rejected"?"rejected":requested==="Revoked"?"revoked":"pending";
+        if(status==="approved"&&!before.consent_recorded_at) return fail("Explicit student consent is required before public publication.",409,origin);
+        const {data:after,error}=await admin.from("testimonials").update({status,approved_by:status==="approved"?c.user.id:before.approved_by,published_at:status==="approved"?new Date().toISOString():null}).eq("id",before.id).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"testimonial.moderated","testimonials",before.id,before.batch_id,before,after);
+        return json({testimonial:after},200,origin);
+      }
+      const showcaseMatch=path.match(new RegExp("^/api/admin/showcase/([^/]+)$"));
+      if(showcaseMatch&&method==="PATCH") {
+        const body=await req.json().catch(()=>({}));
+        const {data:before}=await admin.from("portfolio_items").select("*").eq("id",showcaseMatch[1]).maybeSingle();
+        if(!before) return fail("Portfolio item not found.",404,origin);
+        const {data:student}=await admin.from("profiles").select("assigned_batch_id").eq("id",before.student_id).maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Portfolio item is outside your assigned batch.",403,origin);
+        const publish=body.adminShowcaseStatus==="Published";
+        if(publish&&(before.consent_status!=="approved"||!before.consent_recorded_at)) return fail("Explicit student consent is required before public showcase publication.",409,origin);
+        const {data:after,error}=await admin.from("portfolio_items").update({
+          visibility:publish?"public_showcase":"private",status:"published",
+          approved_by:publish?c.user.id:before.approved_by,approved_at:publish?new Date().toISOString():before.approved_at,
+        }).eq("id",before.id).select("*").single();
+        if(error) throw error;
+        await logAudit(c,publish?"portfolio.public_approved":"portfolio.made_private","portfolio_items",before.id,student.assigned_batch_id,before,after);
+        return json({item:after},200,origin);
+      }
+      if(path==="/api/admin/showcase-awards"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const studentId=String(body.studentId??"");
+        const {data:student}=await admin.from("profiles").select("*").eq("id",studentId).eq("role","student").maybeSingle();
+        if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Student not found in your assigned batch.",404,origin);
+        const awardType=String(body.awardType??"");
+        if(!["student_of_week","student_of_month"].includes(awardType)) return fail("Invalid spotlight award type.",400,origin);
+        const periodKind=awardType==="student_of_week"?"weekly":"monthly";
+        let {data:snapshot}=await admin.from("ranking_snapshots").select("*").eq("student_id",studentId).eq("period_kind",periodKind).order("computed_at",{ascending:false}).limit(1).maybeSingle();
+        if(!snapshot&&body.overrideReason) {
+          const fallback=await admin.from("ranking_snapshots").select("*").eq("student_id",studentId).order("computed_at",{ascending:false}).limit(1).maybeSingle();
+          snapshot=fallback.data;
+        }
+        if(!snapshot) return fail("A verified ranking snapshot is required before publishing a Student of the Week/Month award.",409,origin);
+        const {data:award,error}=await admin.from("showcase_awards").insert({
+          award_type:awardType,student_id:studentId,period_start:snapshot.period_start,period_end:snapshot.period_end,
+          ranking_snapshot_id:snapshot.id,status:"approved",override_reason:String(body.overrideReason??"").trim()||null,
+          approved_by:c.user.id,published_at:new Date().toISOString(),
+        }).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"showcase_award.published","showcase_awards",award.id,student.assigned_batch_id,null,award);
+        return json({award},201,origin);
+      }
+      if(path==="/api/admin/blog"&&method==="POST") {
+        if(c.profile.role!=="super_admin") return fail("Only Super Admin can publish public blog content.",403,origin);
+        const body=await req.json().catch(()=>({}));
+        const title=String(body.title??"").trim();
+        if(title.length<3) return fail("Blog title is required.",400,origin);
+        const course=body.courseId?await courseFromUi(String(body.courseId)):null;
+        const slug=slugify(title)+"-"+randomToken().slice(0,6).toLowerCase();
+        const {data:post,error}=await admin.from("blog_posts").insert({
+          slug,title_en:title,title_ur:String(body.titleUr??""),
+          excerpt_en:String(body.summary??""),excerpt_ur:String(body.summaryUr??""),
+          body_en:String(body.summary??""),body_ur:String(body.summaryUr??""),
+          course_id:course?.id??null,category:String(body.category??"Learning Resources"),
+          author_label:"The Inspire Business Academy",status:"published",
+          published_at:new Date().toISOString(),created_by:c.user.id,
+        }).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"blog.published","blog_posts",post.id,null,null,post);
+        return json({article:post},201,origin);
+      }
+      const blogMatch=path.match(new RegExp("^/api/admin/blog/([^/]+)$"));
+      if(blogMatch&&method==="DELETE") {
+        if(c.profile.role!=="super_admin") return fail("Only Super Admin can archive public blog content.",403,origin);
+        const {data:before}=await admin.from("blog_posts").select("*").eq("id",blogMatch[1]).maybeSingle();
+        if(!before) return fail("Blog article not found.",404,origin);
+        const {data:after,error}=await admin.from("blog_posts").update({status:"archived",updated_by:c.user.id}).eq("id",before.id).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"blog.archived","blog_posts",before.id,null,before,after);
+        return json({ok:true},200,origin);
+      }
+      if(path==="/api/admin/site-settings"&&method==="PATCH") {
+        if(c.profile.role!=="super_admin") return fail("Only Super Admin can edit public academy website settings.",403,origin);
+        const body=await req.json().catch(()=>({}));
+        const {data:existing}=await admin.from("site_pages").select("*").eq("page_key","home").eq("locale","en").maybeSingle();
+        const content={...(existing?.content_json??{})};
+        if(body.heroHeading!==undefined)content.heroHeading=String(body.heroHeading);
+        if(body.announcementBanner!==undefined)content.announcementBanner=String(body.announcementBanner);
+        if(body.certificateSignatory!==undefined)content.certificateSignatory=String(body.certificateSignatory);
+        const {data:page,error}=await admin.from("site_pages").upsert({
+          page_key:"home",locale:"en",title:"Home",content_json:content,status:"published",
+          published_at:new Date().toISOString(),updated_by:c.user.id,
+        },{onConflict:"page_key,locale"}).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"site_settings.updated","site_pages",page.id,null,existing,page);
+        return json({ok:true,siteSettings:content},200,origin);
+      }
       if(path==="/api/admin/content"&&method==="GET") return json(await adminContent(c),200,origin);
       if(path==="/api/admin/ai"&&method==="GET") return json({proposals:[]},200,origin);
       if(path==="/api/admin/assessments"&&method==="GET") return json(await adminAssessments(c),200,origin);
