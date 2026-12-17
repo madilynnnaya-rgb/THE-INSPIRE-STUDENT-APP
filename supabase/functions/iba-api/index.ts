@@ -503,19 +503,41 @@ async function studentDiary(ctx: Ctx) {
   return { pkt: pktParts(), submissions: data ?? [] };
 }
 async function studentLearning(ctx: Ctx) {
-  const [enroll, courses, syllabus, sources, lectures, announcements] = await Promise.all([
-    admin.from("student_enrollments").select("course_id,module_id").eq("student_id", ctx.user.id).eq("status", "active"),
-    admin.from("courses").select("*").eq("is_active", true).order("sort_order"),
-    admin.from("syllabus_items").select("*").eq("status", "published").order("sort_order"),
-    admin.from("source_resources").select("*").eq("status", "published").or(`batch_id.is.null,batch_id.eq.${ctx.profile.assigned_batch_id}`).order("created_at", { ascending: false }),
-    admin.from("lectures").select("*").eq("batch_id", ctx.profile.assigned_batch_id).eq("status", "published").order("instructional_date", { ascending: false }),
-    admin.from("announcements").select("*").eq("status", "published").eq("audience", "students").or(`batch_id.is.null,batch_id.eq.${ctx.profile.assigned_batch_id}`).order("created_at", { ascending: false }),
+  const [enroll,courses,modules,syllabus,sources,lectures,announcements]=await Promise.all([
+    admin.from("student_enrollments").select("course_id,module_id").eq("student_id",ctx.user.id).eq("status","active"),
+    admin.from("courses").select("*").eq("is_active",true).order("sort_order"),
+    admin.from("course_modules").select("*").eq("is_active",true).order("sort_order"),
+    admin.from("syllabus_items").select("*").eq("status","published").order("sort_order"),
+    admin.from("source_resources").select("*").eq("status","published").or(`batch_id.is.null,batch_id.eq.${ctx.profile.assigned_batch_id}`).order("created_at",{ascending:false}),
+    admin.from("lectures").select("*").eq("batch_id",ctx.profile.assigned_batch_id).eq("status","published").order("instructional_date",{ascending:false}),
+    admin.from("announcements").select("*").eq("status","published").eq("audience","students").or(`batch_id.is.null,batch_id.eq.${ctx.profile.assigned_batch_id}`).order("created_at",{ascending:false}),
   ]);
-  const ids = new Set((enroll.data ?? []).map((e: any) => e.course_id));
+  const enrolledIds=new Set((enroll.data??[]).map((x:any)=>x.course_id));
+  const courseById=new Map((courses.data??[]).map((x:any)=>[x.id,x]));
+  const moduleById=new Map((modules.data??[]).map((x:any)=>[x.id,x]));
+  const batchName=async(id:string|null)=>{if(!id)return "ALL";const {data}=await admin.from("batches").select("sort_order").eq("id",id).maybeSingle();return data?uiBatchId(data.sort_order):"ALL";};
   return {
-    student: await enrichStudent(ctx.profile),
-    courses: (courses.data ?? []).filter((c: any) => ids.has(c.id)).map((c: any) => ({ id: courseId(c.slug), title: c.name_en, titleUr: c.name_ur, shortDesc: c.description_en ?? "" })),
-    syllabusItems: syllabus.data ?? [], sources: sources.data ?? [], lectures: lectures.data ?? [], announcements: announcements.data ?? [],
+    student:await enrichStudent(ctx.profile),
+    courses:(courses.data??[]).filter((x:any)=>enrolledIds.has(x.id)).map((x:any)=>({
+      id:courseId(x.slug),title:x.name_en,titleUr:x.name_ur,shortDesc:x.description_en??"",
+      icon:x.metadata?.icon??"computer",category:x.category,
+    })),
+    syllabusItems:(syllabus.data??[]).filter((x:any)=>enrolledIds.has(x.course_id)).map((x:any)=>({
+      id:x.id,courseId:courseId(courseById.get(x.course_id)?.slug??""),submodule:moduleById.get(x.module_id)?.name_en??"",
+      title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",sortOrder:x.sort_order,itemType:x.item_type,
+    })),
+    sources:await Promise.all((sources.data??[]).filter((x:any)=>!x.course_id||enrolledIds.has(x.course_id)).map(async(x:any)=>({
+      id:x.id,title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",
+      resourceType:x.resource_type,courseId:courseId(courseById.get(x.course_id)?.slug??""),
+      submodule:moduleById.get(x.module_id)?.name_en??"",batchId:await batchName(x.batch_id),
+      externalUrl:x.external_url??"",mediaObjectId:x.media_object_id??null,
+    }))),
+    lectures:(lectures.data??[]).map((x:any)=>({
+      id:x.id,title:x.title_en,titleUr:x.title_ur,summary:x.body_en??"",
+      externalVideoUrl:x.external_video_url??"",dateStr:x.instructional_date,
+      courseId:courseId(courseById.get(x.course_id)?.slug??""),submodule:moduleById.get(x.module_id)?.name_en??"",
+    })),
+    announcements:(announcements.data??[]).map((x:any)=>({id:x.id,title:x.title_en,body:x.body_en,pinned:Boolean(x.is_pinned),createdAt:x.created_at})),
   };
 }
 async function getTypingEligibility(ctx: Ctx) {
@@ -909,15 +931,46 @@ async function saveAttendance(ctx:Ctx,studentId:string,statusLabel:string,lateMi
   return after;
 }
 async function adminCourses(ctx: Ctx) {
-  const [courses,lectures,syllabus,sources,announcements]=await Promise.all([
+  const [courses,modules,lectures,syllabus,sources,announcements]=await Promise.all([
     admin.from("courses").select("*").order("sort_order"),
+    admin.from("course_modules").select("*").order("sort_order"),
     admin.from("lectures").select("*").order("instructional_date",{ascending:false}).limit(100),
     admin.from("syllabus_items").select("*").order("sort_order"),
     admin.from("source_resources").select("*").order("created_at",{ascending:false}),
     admin.from("announcements").select("*").order("created_at",{ascending:false}),
   ]);
   const inScope=(x:any)=>ctx.profile.role==="super_admin"||!x.batch_id||x.batch_id===ctx.profile.assigned_batch_id;
-  return {courses:courses.data??[],lectures:(lectures.data??[]).filter(inScope),syllabusItems:syllabus.data??[],sources:(sources.data??[]).filter(inScope),announcements:(announcements.data??[]).filter(inScope)};
+  const courseById=new Map((courses.data??[]).map((x:any)=>[x.id,x]));
+  const moduleById=new Map((modules.data??[]).map((x:any)=>[x.id,x]));
+  const batchName=async(id:string|null)=>{if(!id)return "ALL";const {data}=await admin.from("batches").select("sort_order").eq("id",id).maybeSingle();return data?uiBatchId(data.sort_order):"ALL";};
+  return {
+    courses:(courses.data??[]).map((x:any)=>({
+      id:courseId(x.slug),title:x.name_en,titleUr:x.name_ur,shortDesc:x.metadata?.shortDesc??x.description_en??"",
+      overview:x.metadata?.overview??x.description_en??"",icon:x.metadata?.icon??"computer",
+      syllabusTopics:x.metadata?.syllabusTopics??[],published:x.is_active,category:x.category,
+      submodules:(modules.data??[]).filter((m:any)=>m.course_id===x.id).map((m:any)=>({id:m.slug,title:m.name_en,titleUr:m.name_ur})),
+    })),
+    lectures:await Promise.all((lectures.data??[]).filter(inScope).map(async(x:any)=>({
+      id:x.id,title:x.title_en,titleUr:x.title_ur,summary:x.body_en??"",externalVideoUrl:x.external_video_url??"",
+      dateStr:x.instructional_date,courseId:courseId(courseById.get(x.course_id)?.slug??""),
+      submodule:moduleById.get(x.module_id)?.name_en??"",batchId:await batchName(x.batch_id),status:x.status,
+    }))),
+    syllabusItems:(syllabus.data??[]).map((x:any)=>({
+      id:x.id,courseId:courseId(courseById.get(x.course_id)?.slug??""),
+      submodule:moduleById.get(x.module_id)?.name_en??"",title:x.title_en,titleUr:x.title_ur,
+      description:x.description_en??"",sortOrder:x.sort_order,status:x.status,
+    })),
+    sources:await Promise.all((sources.data??[]).filter(inScope).map(async(x:any)=>({
+      id:x.id,title:x.title_en,titleUr:x.title_ur,description:x.description_en??"",
+      resourceType:x.resource_type,courseId:courseId(courseById.get(x.course_id)?.slug??""),
+      submodule:moduleById.get(x.module_id)?.name_en??"",batchId:await batchName(x.batch_id),
+      externalUrl:x.external_url??"",mediaObjectId:x.media_object_id??null,
+    }))),
+    announcements:(announcements.data??[]).filter(inScope).map((x:any)=>({
+      id:x.id,title:x.title_en,body:x.body_en,batchId:x.batch_id?"BATCH_"+(x.batch_id):"ALL",
+      pinned:Boolean(x.is_pinned),status:x.status,
+    })),
+  };
 }
 async function adminDiaries(ctx: Ctx) {
   let q=admin.from("daily_diary_entries").select("*").order("instructional_date",{ascending:false}).limit(250);
