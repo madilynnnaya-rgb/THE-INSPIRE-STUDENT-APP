@@ -1254,6 +1254,108 @@ Deno.serve(async (req: Request) => {
       if(!c.user) return fail("Authentication required.",401,origin);
       return json({user:await safeUser(c)},200,origin);
     }
+    if(path==="/api/media/authorize-upload"&&method==="POST") {
+      const body=await req.json().catch(()=>({}));
+      if(!c.profile||!["super_admin","batch_admin","student"].includes(c.profile.role)) return fail("Sign in with an active academy account before uploading files.",401,origin);
+      if(c.profile.account_status!=="active") return fail("Your academy account is not active.",403,origin);
+      const purpose=String(body.purpose??"");
+      const mime=String(body.mimeType??"").toLowerCase();
+      const size=Math.max(0,Number(body.size)||0);
+      const filename=String(body.filename??"file").replace(/[\\/\\0]/g,"_").slice(0,160);
+      const studentPurpose=["daily_diary_image","portfolio_image","portfolio_document"].includes(purpose);
+      const adminPurpose=["course_resource","academy_asset","blog_cover","testimonial_media"].includes(purpose);
+      if(c.profile.role==="student"&&!studentPurpose) return fail("Students cannot upload this type of academy media.",403,origin);
+      if(c.profile.role!=="student"&&!adminPurpose) return fail("This upload purpose is not permitted for administrators.",403,origin);
+      const allowed=new Set(["image/webp","application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation","text/plain"]);
+      if(!allowed.has(mime)) return fail("This file type is not supported. Images must be re-encoded as WebP; documents may be PDF, DOCX, XLSX, PPTX or TXT.",415,origin);
+      const maxBytes=purpose==="daily_diary_image"?1572864:purpose==="portfolio_image"?5242880:purpose==="portfolio_document"?20971520:purpose==="academy_asset"?5242880:26214400;
+      if(size<=0||size>maxBytes) return fail("The file exceeds the allowed size for this upload purpose.",413,origin);
+      if(["daily_diary_image","portfolio_image"].includes(purpose)&&mime!=="image/webp") return fail("Images must be compressed and re-encoded as WebP before upload.",415,origin);
+      if(c.profile.role==="student") {
+        const {data:used}=await admin.from("media_objects").select("file_size_bytes").eq("owner_id",c.user.id).in("processing_status",["ready","pending"]);
+        const usedBytes=(used??[]).reduce((n:number,x:any)=>n+Number(x.file_size_bytes??0),0);
+        if(usedBytes+size>250*1024*1024) return fail("Your portfolio media quota is 250 MB. Remove an old item or choose a smaller file.",413,origin);
+      }
+      const visibility=purpose==="academy_asset"?"public":"private";
+      const bucketScope=visibility==="public"?"public":"private";
+      const ext=mime==="image/webp"?"webp":mime==="application/pdf"?"pdf":mime.endsWith("wordprocessingml.document")?"docx":mime.endsWith("spreadsheetml.sheet")?"xlsx":mime.endsWith("presentationml.presentation")?"pptx":"txt";
+      const id=crypto.randomUUID();
+      const ownerPath=c.profile.role==="student"?"students/"+c.user.id:"admins/"+c.user.id;
+      const objectKey=ownerPath+"/"+purpose+"/"+id+"."+ext;
+      const {error}=await admin.from("media_objects").insert({
+        id,owner_id:c.user.id,bucket_scope:bucketScope,object_key:objectKey,
+        original_filename:filename,mime_type:mime,file_size_bytes:size,purpose,
+        visibility,processing_status:"pending",
+      });
+      if(error) throw error;
+      return json({mediaObjectId:id,objectKey,bucketScope,mimeType:mime,maxBytes},201,origin);
+    }
+    if(path==="/api/media/complete-upload"&&method==="POST") {
+      const provided=req.headers.get("x-iba-worker-secret")??"";
+      const hash=await textHash(provided);
+      const {data:expected}=await admin.from("internal_worker_secrets").select("secret_hash").eq("name","cloudflare-pages-worker").eq("is_active",true).maybeSingle();
+      if(!expected||hash!==expected.secret_hash) return fail("Worker authentication failed.",403,origin);
+      const body=await req.json().catch(()=>({}));
+      const {data:before}=await admin.from("media_objects").select("*").eq("id",String(body.mediaObjectId??"")).eq("processing_status","pending").maybeSingle();
+      if(!before||before.object_key!==String(body.objectKey??"")) return fail("Pending media record not found.",404,origin);
+      const size=Number(body.fileSizeBytes??0);
+      if(size<=0||size>Number(before.file_size_bytes)) return fail("Uploaded media size does not match its authorization.",400,origin);
+      const {data:after,error}=await admin.from("media_objects").update({file_size_bytes:size,checksum_sha256:String(body.checksumSha256??""),processing_status:"ready"}).eq("id",before.id).select("*").single();
+      if(error) throw error;
+      return json({ok:true,mediaObjectId:after.id},200,origin);
+    }
+    if(path==="/api/media/authorize-download"&&method==="GET") {
+      const id=url.searchParams.get("id")??"";
+      const {data:media}=await admin.from("media_objects").select("*").eq("id",id).eq("processing_status","ready").maybeSingle();
+      if(!media) return fail("Media file not found.",404,origin);
+      let allowed=media.visibility==="public"&&media.bucket_scope==="public";
+      if(c.profile?.role==="super_admin") allowed=true;
+      if(c.profile?.role==="batch_admin") {
+        if(media.owner_id===c.user.id) allowed=true;
+        const {data:owner}=media.owner_id?await admin.from("profiles").select("assigned_batch_id").eq("id",media.owner_id).maybeSingle():{data:null};
+        if(owner?.assigned_batch_id===c.profile.assigned_batch_id) allowed=true;
+        const {data:source}=await admin.from("source_resources").select("id,batch_id").eq("media_object_id",media.id).eq("status","published").maybeSingle();
+        if(source&&(!source.batch_id||source.batch_id===c.profile.assigned_batch_id)) allowed=true;
+      }
+      if(c.profile?.role==="student") {
+        if(media.owner_id===c.user.id) allowed=true;
+        const {data:source}=await admin.from("source_resources").select("id,batch_id,course_id").eq("media_object_id",media.id).eq("status","published").maybeSingle();
+        if(source&&(!source.batch_id||source.batch_id===c.profile.assigned_batch_id)) {
+          const {data:enroll}=source.course_id?await admin.from("student_enrollments").select("id").eq("student_id",c.user.id).eq("course_id",source.course_id).eq("status","active").maybeSingle():{data:{id:"public-resource"}};
+          if(enroll) allowed=true;
+        }
+      }
+      const {data:showcase}=await admin.from("portfolio_items").select("id").eq("media_object_id",media.id).eq("visibility","public_showcase").eq("consent_status","approved").not("consent_recorded_at","is",null).eq("status","published").maybeSingle();
+      if(showcase) allowed=true;
+      if(!allowed) return fail("You do not have permission to view this file.",403,origin);
+      return json({objectKey:media.object_key,bucketScope:media.bucket_scope,mimeType:media.mime_type,filename:media.original_filename,visibility:media.visibility,purpose:media.purpose},200,origin);
+    }
+    if(path==="/api/media/authorize-delete"&&method==="POST") {
+      const body=await req.json().catch(()=>({}));
+      const {data:media}=await admin.from("media_objects").select("*").eq("id",String(body.mediaObjectId??"")).eq("processing_status","ready").maybeSingle();
+      if(!media) return fail("Media file not found.",404,origin);
+      let allowed=media.owner_id===c.user.id||c.profile?.role==="super_admin";
+      if(c.profile?.role==="batch_admin") {
+        const {data:owner}=media.owner_id?await admin.from("profiles").select("assigned_batch_id").eq("id",media.owner_id).maybeSingle():{data:null};
+        if(owner?.assigned_batch_id===c.profile.assigned_batch_id) allowed=true;
+      }
+      if(!allowed) return fail("You cannot delete this file.",403,origin);
+      const {data:refs}=await admin.from("daily_diary_entries").select("id").eq("media_object_id",media.id).limit(1);
+      const {data:portfolioRefs}=await admin.from("portfolio_items").select("id").eq("media_object_id",media.id).limit(1);
+      const {data:sourceRefs}=await admin.from("source_resources").select("id").eq("media_object_id",media.id).limit(1);
+      if((refs?.length??0)+(portfolioRefs?.length??0)+(sourceRefs?.length??0)>0) return fail("This file is attached to an academy record. Remove or replace that record first.",409,origin);
+      return json({objectKey:media.object_key,bucketScope:media.bucket_scope},200,origin);
+    }
+    if(path==="/api/media/complete-delete"&&method==="POST") {
+      const provided=req.headers.get("x-iba-worker-secret")??"";
+      const hash=await textHash(provided);
+      const {data:expected}=await admin.from("internal_worker_secrets").select("secret_hash").eq("name","cloudflare-pages-worker").eq("is_active",true).maybeSingle();
+      if(!expected||hash!==expected.secret_hash) return fail("Worker authentication failed.",403,origin);
+      const body=await req.json().catch(()=>({}));
+      const {error}=await admin.from("media_objects").update({processing_status:"deleted",deleted_at:new Date().toISOString()}).eq("id",String(body.mediaObjectId??""));
+      if(error) throw error;
+      return json({ok:true},200,origin);
+    }
     if(path==="/api/public/home"&&method==="GET") return json(await publicHome(),200,origin);
     if(path==="/api/public/resources"&&method==="GET") return json(await publicResources(),200,origin);
     if(path==="/api/certificates/verify"&&method==="POST") {
