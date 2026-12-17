@@ -555,31 +555,81 @@ async function studentClass(ctx: Ctx) {
   };
 }
 async function studentDailyTest(ctx: Ctx) {
-  const batch = await getBatch(ctx);
-  if (!batch) throw new Error("Student has no assigned batch.");
-  const now = pktParts();
-  const { data: tests } = await admin.from("daily_tests").select("*").eq("batch_id", batch.id).eq("scheduled_for_date", now.dateStr).in("status", ["scheduled","active","closed"]).order("created_at",{ascending:false}).limit(1);
-  const test = tests?.[0];
-  if (!test) return { student: await enrichStudent(ctx.profile), test: null, activeSession: null, attempt: null, keysReleased: false };
-  const [attemptRes, questionRes] = await Promise.all([
-    admin.from("daily_test_attempts").select("*").eq("daily_test_id",test.id).eq("student_id",ctx.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
-    admin.from("daily_test_questions").select("id,question_number,prompt_en,prompt_ur,points").eq("daily_test_id",test.id).order("question_number"),
-  ]);
-  const attempt = attemptRes.data;
-  const keysReleased = new Date(test.answer_release_at).getTime() <= Date.now();
-  const questions = [];
-  for (const q of questionRes.data ?? []) {
-    const { data: opts } = await admin.from("daily_test_options").select("id,option_key,option_text_en,option_text_ur,sort_order").eq("question_id",q.id).order("sort_order");
-    const item: any = { id:q.id,questionNumber:q.question_number,prompt:q.prompt_en,promptUr:q.prompt_ur,options:(opts??[]).map((o:any)=>({id:o.id,text:o.option_text_en,textUr:o.option_text_ur})) };
-    if (keysReleased) {
-      const { data: key } = await admin.from("daily_test_answer_keys").select("correct_option_id,explanation_en,explanation_ur").eq("question_id",q.id).maybeSingle();
-      item.correctOptionId = key?.correct_option_id ?? null;
-      item.explanation = key?.explanation_en ?? "";
-      item.explanationUr = key?.explanation_ur ?? "";
+  const batch=await getBatch(ctx);
+  if(!batch) throw new Error("Student has no assigned batch.");
+  const now=pktParts();
+  const {data:tests,error:testError}=await admin.from("daily_tests").select("*").eq("batch_id",batch.id).eq("scheduled_for_date",now.dateStr).in("status",["scheduled","active","closed"]).order("created_at",{ascending:false}).limit(1);
+  if(testError) throw testError;
+  const test=tests?.[0];
+  if(!test) return {pkt:now,keysReleased:false,test:null,activeSession:null,attempt:null};
+  const {data:attempt,error:attemptError}=await admin.from("daily_test_attempts").select("*").eq("daily_test_id",test.id).eq("student_id",ctx.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(attemptError) throw attemptError;
+  const keysReleased=new Date(test.answer_release_at).getTime()<=Date.now();
+  let questions:any[]=[];
+  const canShowQuestions=Boolean(attempt&&attempt.status==="in_progress")||keysReleased;
+  if(canShowQuestions) {
+    const {data:questionRows,error:qError}=await admin.from("daily_test_questions").select("*").eq("daily_test_id",test.id).order("question_number");
+    if(qError) throw qError;
+    for(const q of questionRows??[]) {
+      const {data:opts}=await admin.from("daily_test_options").select("id,option_text_en,option_text_ur,sort_order").eq("question_id",q.id).order("sort_order");
+      const optionRows=opts??[];
+      let correctIndex:number|undefined;
+      let explanation="";
+      if(keysReleased) {
+        const {data:key}=await admin.from("daily_test_answer_keys").select("correct_option_id,explanation_en").eq("question_id",q.id).maybeSingle();
+        correctIndex=optionRows.findIndex((o:any)=>o.id===key?.correct_option_id);
+        explanation=key?.explanation_en??"";
+      }
+      questions.push({id:q.id,prompt:q.prompt_en,options:optionRows.map((o:any)=>o.option_text_en),...(keysReleased?{correctIndex,explanation}:{}),questionNumber:q.question_number});
     }
-    questions.push(item);
   }
-  return { student: await enrichStudent(ctx.profile), test: { id:test.id,title:"Daily Lecture Test",questionCount:test.question_count,durationMinutes:test.duration_minutes,windowStartAt:test.window_start_at,windowEndAt:test.window_end_at,questions }, activeSession: attempt?.status==="in_progress" ? { id:attempt.id,hardDeadline:attempt.hard_deadline,remainingSeconds:Math.max(0,Math.floor((new Date(attempt.hard_deadline).getTime()-Date.now())/1000)) } : null, attempt: attempt ?? null, keysReleased };
+  let activeSession=null;
+  let finalAttempt=null;
+  if(attempt?.status==="in_progress") {
+    const deadline=new Date(attempt.hard_deadline).getTime();
+    if(Date.now()>deadline+5000) {
+      await admin.from("daily_test_attempts").update({status:"expired",submitted_at:new Date().toISOString(),rank_eligible:false,integrity_flags:{...(attempt.integrity_flags??{}),expiredByServer:true}}).eq("id",attempt.id);
+      finalAttempt={...attempt,status:"expired",score_percent:0,correct_count:0};
+    } else {
+      const {data:lastEvent}=await admin.from("daily_test_telemetry").select("sequence_no").eq("attempt_id",attempt.id).order("sequence_no",{ascending:false}).limit(1).maybeSingle();
+      activeSession={
+        id:attempt.id,startedAt:attempt.started_at,hardDeadline:attempt.hard_deadline,
+        remainingSeconds:Math.max(0,Math.floor((deadline-Date.now())/1000)),
+        questionOrder:Array.isArray(attempt.integrity_flags?.questionOrder)?attempt.integrity_flags.questionOrder:questions.map((_:any,i:number)=>i),
+        nextSequence:Number(lastEvent?.sequence_no??0)+1,
+      };
+    }
+  } else if(attempt) finalAttempt=attempt;
+  let mappedAttempt=null;
+  if(finalAttempt) {
+    const {data:events}=await admin.from("daily_test_telemetry").select("event_type,duration_seconds").eq("attempt_id",finalAttempt.id);
+    const tabAway=(events??[]).filter((x:any)=>x.event_type==="tab_away").length;
+    const disconnects=(events??[]).filter((x:any)=>x.event_type==="disconnect");
+    const {data:responses}=await admin.from("daily_test_responses").select("question_id,selected_option_id").eq("attempt_id",finalAttempt.id);
+    const answerIndexes:number[]=[];
+    for(const q of questions) {
+      const response=(responses??[]).find((r:any)=>r.question_id===q.id);
+      const {data:opts}=await admin.from("daily_test_options").select("id").eq("question_id",q.id).order("sort_order");
+      answerIndexes.push((opts??[]).findIndex((o:any)=>o.id===response?.selected_option_id));
+    }
+    const flags=finalAttempt.integrity_flags??{};
+    mappedAttempt={
+      id:finalAttempt.id,scorePct:Number(finalAttempt.score_percent??0),correctCount:Number(finalAttempt.correct_count??0),
+      totalQuestions:Number(finalAttempt.total_questions??test.question_count),submittedAt:finalAttempt.submitted_at,
+      tabAwayCount:tabAway,disconnectCount:disconnects.length,
+      integrityFlags:[...(disconnects.length>2?["disconnect-limit"]:[]),...(disconnects.reduce((n:number,x:any)=>n+Number(x.duration_seconds??0),0)>30?["disconnect-duration"]:[]),...(finalAttempt.status==="expired"?["server-time-expired"]:[])],
+      rankEligible:Boolean(finalAttempt.rank_eligible),answers:answerIndexes,keysReleased,
+    };
+  }
+  return {
+    pkt:now,keysReleased,
+    test:{
+      id:test.id,title:"Daily Lecture Test",dateStr:test.scheduled_for_date,
+      lectureSourceDate:test.scheduled_for_date,questionCount:test.question_count,
+      questions,
+    },
+    activeSession,attempt:mappedAttempt,
+  };
 }
 async function adminDashboard(ctx: Ctx) {
   const scope = ctx.profile.role==="super_admin" ? null : ctx.profile.assigned_batch_id;
@@ -917,6 +967,103 @@ Deno.serve(async (req: Request) => {
       }
 
       if(path==="/api/student/daily-test"&&method==="GET") return json(await studentDailyTest(c),200,origin);
+      if(path==="/api/student/daily-test/start"&&method==="POST") {
+        const batch=await getBatch(c);
+        if(!batch) return fail("Student has no assigned batch.",403,origin);
+        const now=pktParts();
+        if(now.weekday===0||now.weekday===6) return fail("Daily tests are not scheduled on weekends.",409,origin);
+        const {data:holiday}=await admin.from("academy_holidays").select("id").eq("holiday_date",now.dateStr).eq("is_active",true).maybeSingle();
+        if(holiday) return fail("Daily tests are not scheduled on academy holidays.",409,origin);
+        const {data:test}=await admin.from("daily_tests").select("*").eq("batch_id",batch.id).eq("scheduled_for_date",now.dateStr).eq("status","active").maybeSingle();
+        if(!test) return fail("No active Daily Lecture Test is scheduled for this batch today.",404,origin);
+        const nowMs=Date.now(),startMs=new Date(test.window_start_at).getTime(),endMs=new Date(test.window_end_at).getTime();
+        if(nowMs<startMs||nowMs>=endMs) return fail("The 25-minute test window is not currently open.",409,origin);
+        const {data:existing}=await admin.from("daily_test_attempts").select("*").eq("daily_test_id",test.id).eq("student_id",c.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+        if(existing) return fail(existing.status==="in_progress"?"A test attempt is already active.":"This test has already been submitted.",409,origin);
+        const {data:questions}=await admin.from("daily_test_questions").select("id").eq("daily_test_id",test.id).order("question_number");
+        if(!questions||questions.length!==Number(test.question_count)) return fail("The test is not ready. Please contact the batch administrator.",409,origin);
+        const order=questions.map((_:any,i:number)=>i);
+        for(let i=order.length-1;i>0;i--){const rand=new Uint32Array(1);crypto.getRandomValues(rand);const j=rand[0]%(i+1);[order[i],order[j]]=[order[j],order[i]];}
+        const hardDeadline=new Date(Math.min(nowMs+Number(test.duration_minutes)*60000,endMs)).toISOString();
+        const {data:attempt,error}=await admin.from("daily_test_attempts").insert({
+          daily_test_id:test.id,student_id:c.user.id,started_at:new Date().toISOString(),hard_deadline:hardDeadline,
+          total_questions:questions.length,status:"in_progress",disconnect_count:0,disconnect_total_seconds:0,
+          tab_away_count:0,integrity_flags:{questionOrder:order,telemetryVersion:1},rank_eligible:true,
+        }).select("id,started_at,hard_deadline").single();
+        if(error) throw error;
+        return json({ok:true,attemptId:attempt.id},201,origin);
+      }
+      if(path==="/api/student/daily-test/telemetry"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const attemptId=String(body.attemptId??"");
+        const sequenceNo=Number(body.sequenceNo);
+        const eventType=String(body.eventType??"");
+        const durationSeconds=eventType==="disconnect"?Math.max(0,Math.min(600,Number(body.durationSeconds)||0)):0;
+        if(!["tab_away","disconnect"].includes(eventType)||!Number.isSafeInteger(sequenceNo)||sequenceNo<1) return fail("Invalid test telemetry event.",400,origin);
+        const {data:attempt}=await admin.from("daily_test_attempts").select("*").eq("id",attemptId).eq("student_id",c.user.id).eq("status","in_progress").maybeSingle();
+        if(!attempt) return fail("Active test attempt not found.",404,origin);
+        if(Date.now()>new Date(attempt.hard_deadline).getTime()+5000) return fail("The test deadline has passed.",409,origin);
+        const {data:last}=await admin.from("daily_test_telemetry").select("sequence_no").eq("attempt_id",attemptId).order("sequence_no",{ascending:false}).limit(1).maybeSingle();
+        if(sequenceNo!==Number(last?.sequence_no??0)+1) return fail("Test telemetry sequence is out of order.",409,origin);
+        const payloadHash=await textHash(`${attemptId}|${sequenceNo}|${eventType}|${durationSeconds}`);
+        const signature=await hmacHex(`${attemptId}|${sequenceNo}|${payloadHash}`);
+        const {error}=await admin.from("daily_test_telemetry").insert({attempt_id:attemptId,sequence_no:sequenceNo,event_type:eventType,duration_seconds:durationSeconds,payload_hash:payloadHash,signature});
+        if(error) throw error;
+        return json({ok:true,nextSequence:sequenceNo+1},201,origin);
+      }
+      if(path==="/api/student/daily-test/submit"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const testId=String(body.testId??"");
+        const {data:attempt}=await admin.from("daily_test_attempts").select("*").eq("daily_test_id",testId).eq("student_id",c.user.id).eq("status","in_progress").order("created_at",{ascending:false}).limit(1).maybeSingle();
+        if(!attempt) return fail("Active test attempt not found.",404,origin);
+        if(Date.now()>new Date(attempt.hard_deadline).getTime()+5000) {
+          await admin.from("daily_test_attempts").update({status:"expired",submitted_at:new Date().toISOString(),rank_eligible:false,integrity_flags:{...(attempt.integrity_flags??{}),expiredByServer:true}}).eq("id",attempt.id);
+          return fail("The server-controlled test deadline has passed; this attempt was closed.",409,origin);
+        }
+        const {data:events}=await admin.from("daily_test_telemetry").select("*").eq("attempt_id",attempt.id).order("sequence_no");
+        let expected=1,disconnectCount=0,disconnectSeconds=0,tabAwayCount=0;
+        for(const event of events??[]) {
+          const hash=await textHash(`${attempt.id}|${event.sequence_no}|${event.event_type}|${event.duration_seconds}`);
+          const signature=await hmacHex(`${attempt.id}|${event.sequence_no}|${hash}`);
+          if(Number(event.sequence_no)!==expected++||hash!==event.payload_hash||signature!==event.signature) return fail("Test integrity telemetry verification failed.",409,origin);
+          if(event.event_type==="disconnect"){disconnectCount++;disconnectSeconds+=Number(event.duration_seconds??0);}
+          if(event.event_type==="tab_away")tabAwayCount++;
+        }
+        const {data:questions}=await admin.from("daily_test_questions").select("*").eq("daily_test_id",testId).order("question_number");
+        const answers=Array.isArray(body.answers)?body.answers:[];
+        let correctCount=0,earned=0,total=0;
+        const responseRows=[];
+        for(let i=0;i<(questions??[]).length;i++) {
+          const q=questions[i];
+          const {data:opts}=await admin.from("daily_test_options").select("id,sort_order").eq("question_id",q.id).order("sort_order");
+          const {data:key}=await admin.from("daily_test_answer_keys").select("correct_option_id").eq("question_id",q.id).maybeSingle();
+          const selectedIndex=Number(answers[i]);
+          const selected=Number.isInteger(selectedIndex)&&selectedIndex>=0?(opts??[])[selectedIndex]:null;
+          const isCorrect=Boolean(selected&&selected.id===key?.correct_option_id);
+          const points=Number(q.points??1);
+          total+=points;
+          if(isCorrect){correctCount++;earned+=points;}
+          responseRows.push({attempt_id:attempt.id,question_id:q.id,selected_option_id:selected?.id??null,is_correct:isCorrect,awarded_points:isCorrect?points:0});
+        }
+        if(responseRows.length) {
+          const {error:responseError}=await admin.from("daily_test_responses").insert(responseRows);
+          if(responseError) throw responseError;
+        }
+        const scorePct=total?Number((earned/total*100).toFixed(2)):0;
+        const rankEligible=disconnectCount<=2&&disconnectSeconds<=30;
+        const flags:any={telemetryVerified:true,telemetryEvents:events?.length??0};
+        if(disconnectCount>2)flags.pushDisconnectLimitExceeded=true;
+        if(disconnectSeconds>30)flags.disconnectDurationExceeded=true;
+        if(tabAwayCount>0)flags.tabAwayEvents=tabAwayCount;
+        const {data:updated,error:updateError}=await admin.from("daily_test_attempts").update({
+          submitted_at:new Date().toISOString(),score_percent:scorePct,correct_count:correctCount,total_questions:(questions??[]).length,
+          status:"submitted",disconnect_count:disconnectCount,disconnect_total_seconds:disconnectSeconds,
+          tab_away_count:tabAwayCount,integrity_flags:flags,rank_eligible:rankEligible,
+        }).eq("id",attempt.id).select("*").single();
+        if(updateError) throw updateError;
+        return json({ok:true,scorePct,correctCount,totalQuestions:(questions??[]).length,rankEligible},200,origin);
+      }
+
       if(path==="/api/student/learning"&&method==="GET") return json(await studentLearning(c),200,origin);
       if(path==="/api/student/diary"&&method==="GET") return json(await studentDiary(c),200,origin);
       if(path==="/api/student/performance"&&method==="GET") {
