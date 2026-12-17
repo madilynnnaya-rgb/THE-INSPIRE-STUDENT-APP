@@ -1,0 +1,701 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+type Role = "super_admin" | "batch_admin" | "student";
+type Ctx = { user: any | null; profile: any | null; token: string; admin: any; auth: any };
+const URL = Deno.env.get("SUPABASE_URL")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const APP_ORIGIN = Deno.env.get("PUBLIC_APP_ORIGIN") ?? "https://the-inspire-student-app.pages.dev";
+const admin = createClient(URL, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
+const authClient = createClient(URL, ANON, { auth: { autoRefreshToken: false, persistSession: false } });
+
+const cors = (origin: string | null) => ({
+  "access-control-allow-origin": origin === APP_ORIGIN ? APP_ORIGIN : APP_ORIGIN,
+  "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+  "access-control-allow-methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
+  "vary": "Origin",
+});
+const json = (data: unknown, status = 200, origin: string | null = null) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...cors(origin) },
+  });
+const fail = (message: string, status = 400, origin: string | null = null) => json({ error: message }, status, origin);
+const textHash = async (value: string) => {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, "0")).join("");
+};
+const randomToken = () => `${crypto.randomUUID().replaceAll("-", "")}${crypto.randomUUID().replaceAll("-", "")}`;
+const pktParts = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit",
+    weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(date);
+  const v = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  const weekdays: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return {
+    dateStr: `${v.year}-${v.month}-${v.day}`,
+    weekday: weekdays[v.weekday] ?? 0,
+    minutesOfDay: Number(v.hour) * 60 + Number(v.minute),
+    seconds: Number(v.second),
+    formattedTime: `${Number(v.hour) % 12 || 12}:${v.minute} ${Number(v.hour) >= 12 ? "PM" : "AM"} PKT`,
+  };
+};
+const minutes = (time: string) => {
+  const [h, m] = String(time).slice(0, 5).split(":").map(Number);
+  return h * 60 + m;
+};
+const uiBatchId = (sortOrder: number) => `BATCH_${sortOrder}`;
+const courseId = (slug: string) => ({
+  "bilingual-typing-office-automation": "bilingual-typing",
+  "ai-website-development": "ai-website-dev",
+  "android-app-development": "android-app-dev",
+} as Record<string, string>)[slug] ?? slug;
+const safeUser = async (ctx: Ctx) => {
+  const batch = ctx.profile?.assigned_batch_id
+    ? await admin.from("batches").select("sort_order,code,group_label,start_time,end_time").eq("id", ctx.profile.assigned_batch_id).maybeSingle()
+    : { data: null };
+  return {
+    id: ctx.user.id,
+    username: ctx.profile.student_code || ctx.user.email?.split("@")[0] || ctx.user.id,
+    fullName: ctx.profile.full_name,
+    email: ctx.user.email ?? "",
+    role: ctx.profile.role,
+    batchScope: batch.data ? uiBatchId(batch.data.sort_order) : null,
+    mustChangePassword: Boolean(ctx.profile.must_change_password),
+  };
+};
+async function context(req: Request): Promise<{ ctx?: Ctx; error?: Response }> {
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return { error: fail("Authentication required.", 401, req.headers.get("origin")) };
+  const { data, error } = await authClient.auth.getUser(token);
+  if (error || !data.user) {
+    // Supabase Edge Function gateway accepts the legacy anon JWT for public routes.
+    if (token === ANON) return { ctx: { user: null, profile: null, token, admin, auth: authClient } };
+    return { error: fail("Your session is invalid or expired. Please sign in again.", 401, req.headers.get("origin")) };
+  }
+  const { data: profile, error: profileError } = await admin.from("profiles").select("*").eq("id", data.user.id).maybeSingle();
+  if (profileError || !profile) return { error: fail("Academy profile is not provisioned for this account.", 403, req.headers.get("origin")) };
+  if (profile.account_status !== "active") return { error: fail("This academy account is not active. Contact the academy administrator.", 403, req.headers.get("origin")) };
+  return { ctx: { user: data.user, profile, token, admin, auth: authClient } };
+}
+function requireRole(ctx: Ctx, roles: Role[]) {
+  if (!ctx.user || !ctx.profile || !roles.includes(ctx.profile.role)) return fail("You do not have permission to access this resource.", 403);
+  return null;
+}
+function batchAllowed(ctx: Ctx, batchId: string | null) {
+  if (ctx.profile.role === "super_admin") return true;
+  return Boolean(batchId && batchId === ctx.profile.assigned_batch_id);
+}
+async function getBatch(ctx: Ctx) {
+  if (!ctx.profile?.assigned_batch_id) return null;
+  const { data } = await admin.from("batches").select("*").eq("id", ctx.profile.assigned_batch_id).maybeSingle();
+  return data;
+}
+async function logAudit(ctx: Ctx, action: string, table: string | null, id: string | null, batchId: string | null, before: unknown, after: unknown, reason?: string) {
+  const { error } = await admin.rpc("record_admin_audit", {
+    p_actor_id: ctx.user.id,
+    p_actor_role: ctx.profile.role,
+    p_action_type: action,
+    p_entity_table: table,
+    p_entity_id: id,
+    p_batch_id: batchId,
+    p_before_state: before ?? null,
+    p_after_state: after ?? null,
+    p_reason: reason ?? null,
+  });
+  if (error) throw new Error(`Audit write failed: ${error.message}`);
+}
+async function getStudentRows(ctx: Ctx, filters: Record<string, string> = {}) {
+  let q = admin.from("profiles").select("*").eq("role", "student").order("full_name");
+  if (ctx.profile.role === "batch_admin") q = q.eq("assigned_batch_id", ctx.profile.assigned_batch_id);
+  if (filters.batchId && filters.batchId !== "ALL") {
+    const { data: b } = await admin.from("batches").select("id").eq("sort_order", Number(filters.batchId.replace("BATCH_", ""))).maybeSingle();
+    if (b) q = q.eq("assigned_batch_id", b.id);
+  }
+  if (filters.search) q = q.or(`full_name.ilike.%${filters.search}%,student_code.ilike.%${filters.search}%,phone.ilike.%${filters.search}%`);
+  const { data, error } = await q;
+  if (error) throw error;
+  return data ?? [];
+}
+async function enrichStudent(profile: any) {
+  const [batchRes, enrollRes, attendanceRes, typingRes, feeRes, badgeRes, rankRes] = await Promise.all([
+    profile.assigned_batch_id ? admin.from("batches").select("*").eq("id", profile.assigned_batch_id).maybeSingle() : Promise.resolve({ data: null }),
+    admin.from("student_enrollments").select("course_id,module_id,status").eq("student_id", profile.id).eq("status", "active"),
+    admin.from("attendance_records").select("status,late_minutes").eq("student_id", profile.id),
+    admin.from("typing_sessions").select("language,official_wpm,official_accuracy,status").eq("student_id", profile.id).eq("status", "completed"),
+    admin.from("fee_plans").select("total_fee,discount_amount,adjustment_amount,status").eq("student_id", profile.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("student_badges").select("badge_kind,tier,level_number").eq("student_id", profile.id),
+    admin.from("ranking_snapshots").select("composite_score,typing_score,tests_score,diary_score,attendance_score,punctuality_score").eq("student_id", profile.id).order("computed_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const batch = batchRes.data;
+  const enrollments = enrollRes.data ?? [];
+  const attendance = attendanceRes.data ?? [];
+  const typing = typingRes.data ?? [];
+  const present = attendance.filter((a: any) => a.status === "present" || a.status === "late").length;
+  const eligible = attendance.filter((a: any) => ["present", "late", "absent"].includes(a.status)).length;
+  const en = typing.filter((t: any) => t.language === "en");
+  const ur = typing.filter((t: any) => t.language === "ur");
+  const avg = (arr: any[], field: string) => arr.length ? arr.reduce((n, x) => n + Number(x[field] ?? 0), 0) / arr.length : 0;
+  const ranking = rankRes.data;
+  return {
+    id: profile.id,
+    rollNo: profile.student_code ?? "",
+    fullName: profile.full_name,
+    fatherName: profile.father_name ?? "",
+    phone: profile.phone ?? "",
+    guardianPhone: profile.father_phone ?? "",
+    batchId: batch ? uiBatchId(batch.sort_order) : "",
+    enrolledCourses: enrollments.map((e: any) => e.course_id),
+    msOfficeModules: enrollments.filter((e: any) => e.module_id).map((e: any) => e.module_id),
+    englishWpm: Math.round(avg(en, "official_wpm")),
+    englishAccuracy: Number(avg(en, "official_accuracy").toFixed(1)),
+    urduWpm: Math.round(avg(ur, "official_wpm")),
+    urduAccuracy: Number(avg(ur, "official_accuracy").toFixed(1)),
+    dailyTestAvgPct: Number(ranking?.tests_score ?? 0),
+    diaryCompletionPct: Number(ranking?.diary_score ?? 0),
+    attendancePct: eligible ? Number(((present / eligible) * 100).toFixed(1)) : 100,
+    lateMinutesTotal: attendance.reduce((n: number, a: any) => n + Number(a.late_minutes ?? 0), 0),
+    completedCatARounds: [],
+    catAQualifyingLessons: 0,
+    typingCourseLevel: 0,
+    compositeScore: Number(ranking?.composite_score ?? 0),
+    compositeBreakdown: {
+      total: Number(ranking?.composite_score ?? 0),
+      typingComponent: Number(ranking?.typing_score ?? 0),
+      testsAndDiaryComponent: Number((Number(ranking?.tests_score ?? 0) * 0.3 + Number(ranking?.diary_score ?? 0) * 0.1).toFixed(2)),
+      attendanceAndPunctualityComponent: Number((Number(ranking?.attendance_score ?? 0) * 0.15 + Number(ranking?.punctuality_score ?? 0) * 0.1).toFixed(2)),
+    },
+    masteryBadge: (badgeRes.data ?? []).find((b: any) => b.badge_kind === "overall_mastery")?.tier ?? "None",
+    isSampleDemo: false,
+    feesDuePkr: feeRes.data ? Math.max(0, Number(feeRes.data.total_fee ?? 0) - Number(feeRes.data.discount_amount ?? 0) - Number(feeRes.data.adjustment_amount ?? 0)) : 0,
+    feeStatus: feeRes.data?.status ?? "unconfigured",
+  };
+}
+const englishPassage = "Digital skills create practical opportunities when learners practise consistently. Build accuracy first, keep a steady rhythm, and review every mistake. Small improvements each day can become strong professional habits.";
+const urduPassage = "ڈیجیٹل مہارتیں مسلسل مشق سے بہتر ہوتی ہیں۔ پہلے درستگی پر توجہ دیں، پھر رفتار بڑھائیں۔ ہر غلطی کا جائزہ لیں اور روزانہ تھوڑی بہتری کی کوشش کریں۔";
+async function publicHome() {
+  const [courses, week, month, testimonials, showcase, homePage] = await Promise.all([
+    admin.from("courses").select("id,slug,name_en,name_ur,category,sort_order").eq("is_active", true).order("sort_order"),
+    admin.from("showcase_awards").select("*,profiles!showcase_awards_student_id_fkey(full_name,assigned_batch_id),ranking_snapshots(composite_score)").eq("award_type", "student_of_week").eq("status", "published").order("published_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("showcase_awards").select("*,profiles!showcase_awards_student_id_fkey(full_name,assigned_batch_id),ranking_snapshots(composite_score)").eq("award_type", "student_of_month").eq("status", "published").order("published_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("testimonials").select("id,display_name,quote_en,quote_ur").eq("status", "published").not("consent_recorded_at", "is", null).order("published_at", { ascending: false }).limit(8),
+    admin.from("portfolio_items").select("id,title,item_type,external_url,student_id").eq("visibility", "public_showcase").eq("consent_status", "approved").eq("status", "published").limit(8),
+    admin.from("site_pages").select("content_json").eq("page_key", "home").eq("locale", "en").eq("status", "published").maybeSingle(),
+  ]);
+  const batchName = async (batchId: string | null) => {
+    if (!batchId) return "";
+    const { data } = await admin.from("batches").select("sort_order").eq("id", batchId).maybeSingle();
+    return data ? uiBatchId(data.sort_order) : "";
+  };
+  const award = async (a: any) => a ? {
+    studentName: a.profiles?.full_name ?? "Student",
+    batchId: await batchName(a.profiles?.assigned_batch_id ?? null),
+    badge: a.award_type === "student_of_week" ? "Student of the Week" : "Student of the Month",
+    score: Number(a.ranking_snapshots?.composite_score ?? 0),
+    periodLabel: `${a.period_start ?? ""} – ${a.period_end ?? ""}`,
+    isSample: false,
+  } : null;
+  const publishedTestimonials = (testimonials.data ?? []).map((t: any) => ({
+    id: t.id, studentName: t.display_name, batchId: "", courseTitle: "", quote: t.quote_en,
+  }));
+  const publishedShowcase = [];
+  for (const item of showcase.data ?? []) {
+    const { data: p } = await admin.from("profiles").select("full_name,assigned_batch_id").eq("id", item.student_id).maybeSingle();
+    const { data: b } = p?.assigned_batch_id ? await admin.from("batches").select("sort_order").eq("id", p.assigned_batch_id).maybeSingle() : { data: null };
+    publishedShowcase.push({
+      id: item.id, title: item.title, courseId: "", studentName: p?.full_name ?? "Student",
+      batchId: b ? uiBatchId(b.sort_order) : "", itemType: item.item_type, externalUrl: item.external_url ?? undefined,
+    });
+  }
+  const content = homePage.data?.content_json ?? {};
+  return {
+    courses: [],
+    siteSettings: {
+      heroTagline: content.heroTagline ?? "Digital Skills • Freelancing • Practical Learning",
+      heroHeading: content.heroHeading ?? "Build Your Future with Digital Skills",
+      heroSubheading: content.heroSubheading ?? "Practical digital training for students in Sadiqabad.",
+      announcementBanner: content.announcementBanner ?? "",
+    },
+    spotlights: { week: await award(week.data), month: await award(month.data) },
+    publishedTestimonials,
+    publishedShowcase,
+  };
+}
+async function publicResources() {
+  const { data, error } = await admin.from("blog_posts").select("id,slug,title_en,title_ur,excerpt_en,excerpt_ur,published_at,author_label").eq("status", "published").order("published_at", { ascending: false });
+  if (error) throw error;
+  return { articles: (data ?? []).map((p: any) => ({
+    id: p.id, slug: p.slug, title: p.title_en, titleUr: p.title_ur,
+    category: "", courseId: "", summary: p.excerpt_en ?? "", summaryUr: p.excerpt_ur ?? "",
+    readTime: "4 min", publishedAt: p.published_at ?? "",
+  })) };
+}
+async function getStudent(ctx: Ctx) {
+  if (ctx.profile.role !== "student") return null;
+  return await enrichStudent(ctx.profile);
+}
+async function studentDashboard(ctx: Ctx) {
+  const profile = ctx.profile;
+  const batch = await getBatch(ctx);
+  const now = pktParts();
+  const [holidays, attendance, typing, tests, diaries, announcements, rank] = await Promise.all([
+    admin.from("academy_holidays").select("holiday_date").eq("is_active", true),
+    admin.from("attendance_records").select("*").eq("student_id", profile.id).order("instructional_date", { ascending: false }).limit(45),
+    admin.from("typing_sessions").select("*").eq("student_id", profile.id).order("instructional_date", { ascending: false }).limit(30),
+    admin.from("daily_test_attempts").select("id,daily_test_id,score_percent,status,submitted_at").eq("student_id", profile.id).order("created_at", { ascending: false }).limit(20),
+    admin.from("daily_diary_entries").select("*").eq("student_id", profile.id).order("instructional_date", { ascending: false }).limit(20),
+    admin.from("announcements").select("*").eq("status", "published").order("created_at", { ascending: false }).limit(10),
+    admin.from("ranking_snapshots").select("*").eq("student_id", profile.id).order("computed_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const student = await enrichStudent(profile);
+  const dayTyping = (typing.data ?? []).find((x: any) => x.instructional_date === now.dateStr);
+  const attendanceToday = (attendance.data ?? []).find((x: any) => x.instructional_date === now.dateStr);
+  const batchId = batch ? uiBatchId(batch.sort_order) : "";
+  const scopedAnnouncements = (announcements.data ?? []).filter((a: any) => a.audience === "public" || (a.audience === "students" && (!a.batch_id || a.batch_id === profile.assigned_batch_id)));
+  return {
+    student,
+    pkt: now,
+    batch: batch ? { id: batchId, label: `Batch ${batch.sort_order} — ${batch.group_label}`, startTime: batch.start_time, endTime: batch.end_time } : null,
+    today: { attendance: attendanceToday ?? null, typing: dayTyping ?? null },
+    recentTyping: typing.data ?? [],
+    recentTests: tests.data ?? [],
+    recentDiaries: diaries.data ?? [],
+    announcements: scopedAnnouncements,
+    ranking: rank.data ?? null,
+    holidays: holidays.data ?? [],
+  };
+}
+async function studentAttendance(ctx: Ctx) {
+  const [records, holidays, batch] = await Promise.all([
+    admin.from("attendance_records").select("*").eq("student_id", ctx.user.id).order("instructional_date", { ascending: false }).limit(120),
+    admin.from("academy_holidays").select("*").eq("is_active", true).order("holiday_date"),
+    getBatch(ctx),
+  ]);
+  return { student: await enrichStudent(ctx.profile), entries: records.data ?? [], holidays: holidays.data ?? [], batch: batch ? { id: uiBatchId(batch.sort_order), startTime: batch.start_time, endTime: batch.end_time } : null };
+}
+async function studentFees(ctx: Ctx) {
+  const [plans, payments] = await Promise.all([
+    admin.from("fee_plans").select("*").eq("student_id", ctx.user.id).order("created_at", { ascending: false }),
+    admin.from("fee_payments").select("*").eq("student_id", ctx.user.id).order("paid_at", { ascending: false }),
+  ]);
+  const planIds = (plans.data ?? []).map((p: any) => p.id);
+  const installments = planIds.length ? await admin.from("fee_installments").select("*").in("fee_plan_id", planIds).order("due_date") : { data: [] };
+  const totalDue = (plans.data ?? []).reduce((n: number, p: any) => n + Number(p.total_fee ?? 0) - Number(p.discount_amount ?? 0) - Number(p.adjustment_amount ?? 0), 0);
+  const totalPaid = (payments.data ?? []).filter((p: any) => p.status !== "voided").reduce((n: number, p: any) => n + Number(p.amount_paid ?? 0), 0);
+  return { student: await enrichStudent(ctx.profile), feePlans: plans.data ?? [], installments: installments.data ?? [], transactions: payments.data ?? [], totalDuePkr: totalDue, totalPaidPkr: totalPaid, balancePkr: Math.max(0, totalDue-totalPaid) };
+}
+async function studentPortfolio(ctx: Ctx) {
+  const [items, certs] = await Promise.all([
+    admin.from("portfolio_items").select("*").eq("student_id", ctx.user.id).order("created_at", { ascending: false }),
+    admin.from("certificates").select("*").eq("student_id", ctx.user.id).order("issue_date", { ascending: false }),
+  ]);
+  return { student: await enrichStudent(ctx.profile), items: items.data ?? [], certificates: certs.data ?? [], usedBytes: 0, quotaBytes: 250 * 1024 * 1024 };
+}
+async function studentDiary(ctx: Ctx) {
+  const { data, error } = await admin.from("daily_diary_entries").select("*").eq("student_id", ctx.user.id).order("instructional_date", { ascending: false }).limit(60);
+  if (error) throw error;
+  return { pkt: pktParts(), submissions: data ?? [] };
+}
+async function studentLearning(ctx: Ctx) {
+  const [enroll, courses, syllabus, sources, lectures, announcements] = await Promise.all([
+    admin.from("student_enrollments").select("course_id,module_id").eq("student_id", ctx.user.id).eq("status", "active"),
+    admin.from("courses").select("*").eq("is_active", true).order("sort_order"),
+    admin.from("syllabus_items").select("*").eq("status", "published").order("sort_order"),
+    admin.from("source_resources").select("*").eq("status", "published").or(`batch_id.is.null,batch_id.eq.${ctx.profile.assigned_batch_id}`).order("created_at", { ascending: false }),
+    admin.from("lectures").select("*").eq("batch_id", ctx.profile.assigned_batch_id).eq("status", "published").order("instructional_date", { ascending: false }),
+    admin.from("announcements").select("*").eq("status", "published").eq("audience", "students").or(`batch_id.is.null,batch_id.eq.${ctx.profile.assigned_batch_id}`).order("created_at", { ascending: false }),
+  ]);
+  const ids = new Set((enroll.data ?? []).map((e: any) => e.course_id));
+  return {
+    student: await enrichStudent(ctx.profile),
+    courses: (courses.data ?? []).filter((c: any) => ids.has(c.id)).map((c: any) => ({ id: courseId(c.slug), title: c.name_en, titleUr: c.name_ur, shortDesc: c.description_en ?? "" })),
+    syllabusItems: syllabus.data ?? [], sources: sources.data ?? [], lectures: lectures.data ?? [], announcements: announcements.data ?? [],
+  };
+}
+async function studentTypingPractice(ctx: Ctx) {
+  const batch = await getBatch(ctx);
+  if (!batch) throw new Error("Student has no assigned batch.");
+  const now = pktParts();
+  const [holidays, sessions] = await Promise.all([
+    admin.from("academy_holidays").select("holiday_date").eq("is_active", true),
+    admin.from("typing_sessions").select("*").eq("student_id", ctx.user.id).order("instructional_date", { ascending: false }).limit(40),
+  ]);
+  const holidayDates = (holidays.data ?? []).map((h: any) => h.holiday_date);
+  const weekend = now.weekday === 0 || now.weekday === 6;
+  const holiday = holidayDates.includes(now.dateStr);
+  const start = minutes(batch.start_time);
+  const end = start + 20;
+  const remaining = Math.max(0, end * 60 - (now.minutesOfDay * 60 + now.seconds));
+  const today = (sessions.data ?? []).find((s: any) => s.instructional_date === now.dateStr);
+  const eligibleDays = Math.max(1, (sessions.data ?? []).filter((s: any) => s.instructional_date <= now.dateStr).length);
+  const language = eligibleDays % 2 === 1 ? "en" : "ur";
+  const canStart = !weekend && !holiday && now.minutesOfDay >= start && now.minutesOfDay < end && remaining >= 12 * 60 && !today;
+  return {
+    student: await enrichStudent(ctx.profile),
+    dateStr: now.dateStr,
+    status: weekend || holiday ? "NOT_INSTRUCTIONAL_DAY" : today ? "COMPLETED" : now.minutesOfDay < start ? "NOT_STARTED" : remaining < 12*60 ? "LOCKED_LATE_ARRIVAL" : canStart ? "ACTIVE_ELIGIBLE" : "WINDOW_CLOSED",
+    language, remainingSlotSeconds: remaining, requiredActiveSeconds: 12*60, canStartActiveSession: canStart,
+    reason: canStart ? "Typing window open. Complete at least 12 active minutes." : "Typing practice is unavailable at this time.",
+    passage: language === "en" ? englishPassage : urduPassage,
+    session: today ?? null,
+    history: sessions.data ?? [],
+  };
+}
+async function studentClass(ctx: Ctx) {
+  const batch = await getBatch(ctx);
+  if (!batch) throw new Error("Student has no assigned batch.");
+  const now = pktParts();
+  const [holidays, lectures] = await Promise.all([
+    admin.from("academy_holidays").select("holiday_date").eq("is_active", true),
+    admin.from("lectures").select("*").eq("batch_id", batch.id).eq("instructional_date", now.dateStr).eq("status", "published").limit(1),
+  ]);
+  const holiday = (holidays.data ?? []).some((h: any) => h.holiday_date === now.dateStr);
+  const start = minutes(batch.start_time);
+  const blocks = [
+    { index:1,type:"TYPING",title:"1. Daily Typing Practice",durationMin:20,startMin:start,endMin:start+20 },
+    { index:2,type:batch.sort_order===4?"MAGHRIB":"REVISION",title:batch.sort_order===4?"2. Maghrib Prayer":"2. Revision",durationMin:25,startMin:start+20,endMin:start+45 },
+    { index:3,type:"DAILY_TEST",title:"3. Daily Lecture Test",durationMin:25,startMin:start+45,endMin:start+70 },
+    { index:4,type:"LIVE_LECTURE",title:"4. Live Lecture",durationMin:35,startMin:start+70,endMin:start+105 },
+    { index:5,type:"DIARY",title:"5. Daily Diary",durationMin:15,startMin:start+105,endMin:start+120 },
+  ];
+  const active = blocks.find(b=>now.minutesOfDay>=b.startMin&&now.minutesOfDay<b.endMin) ?? null;
+  return {
+    student: await enrichStudent(ctx.profile), pkt: now,
+    batch: { id:uiBatchId(batch.sort_order),label:`Batch ${batch.sort_order} — ${batch.group_label}`,startMin:start,endMin:minutes(batch.end_time) },
+    currentBlock: holiday || now.weekday===0 || now.weekday===6 ? "WEEKEND_OR_HOLIDAY" : active?.type ?? (now.minutesOfDay<start?"BEFORE_BATCH":"AFTER_BATCH"),
+    activeBlockInfo: active, remainingSecondsInBlock: active ? Math.max(0,active.endMin*60-now.minutesOfDay*60-now.seconds) : 0,
+    blocks, isBatchActive: Boolean(active&&!holiday&&now.weekday!==0&&now.weekday!==6),
+    lecture: lectures.data?.[0] ?? null,
+  };
+}
+async function studentDailyTest(ctx: Ctx) {
+  const batch = await getBatch(ctx);
+  if (!batch) throw new Error("Student has no assigned batch.");
+  const now = pktParts();
+  const { data: tests } = await admin.from("daily_tests").select("*").eq("batch_id", batch.id).eq("scheduled_for_date", now.dateStr).in("status", ["scheduled","active","closed"]).order("created_at",{ascending:false}).limit(1);
+  const test = tests?.[0];
+  if (!test) return { student: await enrichStudent(ctx.profile), test: null, activeSession: null, attempt: null, keysReleased: false };
+  const [attemptRes, questionRes] = await Promise.all([
+    admin.from("daily_test_attempts").select("*").eq("daily_test_id",test.id).eq("student_id",ctx.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
+    admin.from("daily_test_questions").select("id,question_number,prompt_en,prompt_ur,points").eq("daily_test_id",test.id).order("question_number"),
+  ]);
+  const attempt = attemptRes.data;
+  const keysReleased = new Date(test.answer_release_at).getTime() <= Date.now();
+  const questions = [];
+  for (const q of questionRes.data ?? []) {
+    const { data: opts } = await admin.from("daily_test_options").select("id,option_key,option_text_en,option_text_ur,sort_order").eq("question_id",q.id).order("sort_order");
+    const item: any = { id:q.id,questionNumber:q.question_number,prompt:q.prompt_en,promptUr:q.prompt_ur,options:(opts??[]).map((o:any)=>({id:o.id,text:o.option_text_en,textUr:o.option_text_ur})) };
+    if (keysReleased) {
+      const { data: key } = await admin.from("daily_test_answer_keys").select("correct_option_id,explanation_en,explanation_ur").eq("question_id",q.id).maybeSingle();
+      item.correctOptionId = key?.correct_option_id ?? null;
+      item.explanation = key?.explanation_en ?? "";
+      item.explanationUr = key?.explanation_ur ?? "";
+    }
+    questions.push(item);
+  }
+  return { student: await enrichStudent(ctx.profile), test: { id:test.id,title:"Daily Lecture Test",questionCount:test.question_count,durationMinutes:test.duration_minutes,windowStartAt:test.window_start_at,windowEndAt:test.window_end_at,questions }, activeSession: attempt?.status==="in_progress" ? { id:attempt.id,hardDeadline:attempt.hard_deadline,remainingSeconds:Math.max(0,Math.floor((new Date(attempt.hard_deadline).getTime()-Date.now())/1000)) } : null, attempt: attempt ?? null, keysReleased };
+}
+async function adminDashboard(ctx: Ctx) {
+  const scope = ctx.profile.role==="super_admin" ? null : ctx.profile.assigned_batch_id;
+  let studentsQ=admin.from("profiles").select("id,assigned_batch_id,account_status").eq("role","student");
+  if(scope) studentsQ=studentsQ.eq("assigned_batch_id",scope);
+  const [students, attendance, inquiries, tests, announcements] = await Promise.all([
+    studentsQ,
+    admin.from("attendance_records").select("status,student_id,batch_id,instructional_date").order("instructional_date",{ascending:false}).limit(500),
+    admin.from("inquiries").select("id,status,created_at,full_name,phone,preferred_batch_id").order("created_at",{ascending:false}).limit(20),
+    admin.from("daily_tests").select("id,status,scheduled_for_date,batch_id").order("scheduled_for_date",{ascending:false}).limit(20),
+    admin.from("announcements").select("id,status,created_at,batch_id").order("created_at",{ascending:false}).limit(10),
+  ]);
+  const studentRows=students.data??[];
+  return {
+    totalStudents:studentRows.length,
+    activeStudents:studentRows.filter((s:any)=>s.account_status==="active").length,
+    attendanceToday:(attendance.data??[]).filter((a:any)=>a.instructional_date===pktParts().dateStr&&(!scope||a.batch_id===scope)).length,
+    newInquiries:(inquiries.data??[]).filter((i:any)=>i.status==="new"&&(!scope||i.preferred_batch_id===scope)).length,
+    recentInquiries:(inquiries.data??[]).filter((i:any)=>!scope||i.preferred_batch_id===scope),
+    tests: (tests.data??[]).filter((t:any)=>!scope||t.batch_id===scope),
+    announcements:(announcements.data??[]).filter((a:any)=>!scope||a.batch_id===scope),
+  };
+}
+async function adminStudents(ctx: Ctx, url: URL) {
+  const profiles=await getStudentRows(ctx,{batchId:url.searchParams.get("batchId")??"",search:url.searchParams.get("search")??""});
+  const students=[];
+  for(const p of profiles) students.push(await enrichStudent(p));
+  let batchAdminsQ=admin.from("profiles").select("id,full_name,phone,assigned_batch_id,account_status,created_at").eq("role","batch_admin");
+  if(ctx.profile.role==="batch_admin") batchAdminsQ=batchAdminsQ.eq("assigned_batch_id",ctx.profile.assigned_batch_id);
+  const [batchAdmins,inquiries,audit]=await Promise.all([
+    batchAdminsQ,
+    admin.from("inquiries").select("*").order("created_at",{ascending:false}).limit(100),
+    admin.from("admin_audit_logs").select("*").order("server_timestamp",{ascending:false}).limit(100),
+  ]);
+  const scopedInquiries=(inquiries.data??[]).filter((i:any)=>ctx.profile.role==="super_admin"||i.preferred_batch_id===ctx.profile.assigned_batch_id);
+  const scopedAudit=(audit.data??[]).filter((a:any)=>ctx.profile.role==="super_admin"||a.batch_id===ctx.profile.assigned_batch_id);
+  return {students,batchAdmins:batchAdmins.data??[],inquiries:scopedInquiries,auditLogs:scopedAudit};
+}
+async function adminAttendance(ctx: Ctx, url: URL) {
+  const batchArg=url.searchParams.get("batchId")??"BATCH_1";
+  const sort=Number(batchArg.replace("BATCH_",""));
+  const {data:batch}=await admin.from("batches").select("*").eq("sort_order",sort).maybeSingle();
+  if(!batch||!batchAllowed(ctx,batch.id)) return fail("You cannot access this batch.",403);
+  const dateStr=url.searchParams.get("date")??pktParts().dateStr;
+  const [profiles,entries,holidays]=await Promise.all([
+    admin.from("profiles").select("id,full_name,student_code,phone,account_status").eq("role","student").eq("assigned_batch_id",batch.id).order("full_name"),
+    admin.from("attendance_records").select("*").eq("batch_id",batch.id).eq("instructional_date",dateStr),
+    admin.from("academy_holidays").select("*").eq("is_active",true).order("holiday_date"),
+  ]);
+  return {dateStr,students:profiles.data??[],entries:entries.data??[],holidays:holidays.data??[]};
+}
+async function adminCourses(ctx: Ctx) {
+  const [courses,lectures,syllabus,sources,announcements]=await Promise.all([
+    admin.from("courses").select("*").order("sort_order"),
+    admin.from("lectures").select("*").order("instructional_date",{ascending:false}).limit(100),
+    admin.from("syllabus_items").select("*").order("sort_order"),
+    admin.from("source_resources").select("*").order("created_at",{ascending:false}),
+    admin.from("announcements").select("*").order("created_at",{ascending:false}),
+  ]);
+  const inScope=(x:any)=>ctx.profile.role==="super_admin"||!x.batch_id||x.batch_id===ctx.profile.assigned_batch_id;
+  return {courses:courses.data??[],lectures:(lectures.data??[]).filter(inScope),syllabusItems:syllabus.data??[],sources:(sources.data??[]).filter(inScope),announcements:(announcements.data??[]).filter(inScope)};
+}
+async function adminDiaries(ctx: Ctx) {
+  let q=admin.from("daily_diary_entries").select("*").order("instructional_date",{ascending:false}).limit(250);
+  if(ctx.profile.role==="batch_admin") {
+    const ids=await getStudentRows(ctx);
+    q=q.in("student_id",ids.map((x:any)=>x.id));
+  }
+  const {data,error}=await q;
+  if(error) throw error;
+  const diaries=[];
+  for(const d of data??[]) {
+    const {data:p}=await admin.from("profiles").select("id,full_name,student_code,assigned_batch_id").eq("id",d.student_id).maybeSingle();
+    diaries.push({...d,studentName:p?.full_name??"",rollNo:p?.student_code??""});
+  }
+  return {diaries};
+}
+async function adminFees(ctx: Ctx) {
+  const profiles=await getStudentRows(ctx);
+  const ids=profiles.map((p:any)=>p.id);
+  const [plans,payments]=ids.length?await Promise.all([
+    admin.from("fee_plans").select("*").in("student_id",ids),
+    admin.from("fee_payments").select("*").in("student_id",ids).order("paid_at",{ascending:false}),
+  ]):[{data:[]},{data:[]}];
+  return {students:await Promise.all(profiles.map(enrichStudent)),feePlans:plans.data??[],transactions:payments.data??[]};
+}
+async function adminContent(ctx: Ctx) {
+  const [profiles,certs,testimonials,portfolio,awards,pages,blogs]=await Promise.all([
+    getStudentRows(ctx),
+    admin.from("certificates").select("*").order("issue_date",{ascending:false}).limit(100),
+    admin.from("testimonials").select("*").order("created_at",{ascending:false}),
+    admin.from("portfolio_items").select("*").order("created_at",{ascending:false}).limit(100),
+    admin.from("showcase_awards").select("*").order("created_at",{ascending:false}),
+    admin.from("site_pages").select("*").eq("page_key","home"),
+    admin.from("blog_posts").select("*").order("created_at",{ascending:false}),
+  ]);
+  const scopeIds=new Set(profiles.map((p:any)=>p.id));
+  const filterStudent=(x:any)=>ctx.profile.role==="super_admin"||scopeIds.has(x.student_id);
+  const home=pages.data?.find((p:any)=>p.locale==="en")?.content_json??{};
+  return {students:await Promise.all(profiles.map(enrichStudent)),certificates:(certs.data??[]).filter(filterStudent),testimonials:(testimonials.data??[]).filter((x:any)=>!x.student_id||filterStudent(x)),showcase:(portfolio.data??[]).filter(filterStudent),showcaseAwards:(awards.data??[]).filter(filterStudent),blogArticles:blogs.data??[],siteSettings:{heroTagline:home.heroTagline??"",heroHeading:home.heroHeading??"Build Your Future with Digital Skills",announcementBanner:home.announcementBanner??"",certificateSignatory:home.certificateSignatory??"Mr. Adeel Bhatti"}};
+}
+
+Deno.serve(async (req: Request) => {
+  const origin=req.headers.get("origin");
+  if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors(origin)});
+  const url=new URL(req.url);
+  const prefix="/functions/v1/iba-api";
+  const path=url.pathname.startsWith(prefix)?url.pathname.slice(prefix.length)||"/":url.pathname;
+  const method=req.method.toUpperCase();
+  try {
+    const {ctx,error}=await context(req);
+    if(error) return error;
+    const c=ctx!;
+    if(path==="/api/health"&&method==="GET") return json({ok:true,service:"iba-api",database:"connected",authConfigured:true},200,origin);
+
+    if(path==="/api/auth/bootstrap-status"&&method==="GET") {
+      const {count,error}=await admin.from("profiles").select("id",{count:"exact",head:true}).eq("role","super_admin");
+      if(error) throw error;
+      return json({needsSuperAdminClaim:!count},200,origin);
+    }
+    if(path==="/api/auth/claim-admin"&&method==="POST") {
+      const bootstrapEmail=Deno.env.get("SUPER_ADMIN_BOOTSTRAP_EMAIL");
+      if(!bootstrapEmail) return fail("Initial Super Admin email has not been configured. Academy owner verification is required before the first administrator can be created.",503,origin);
+      const {count}=await admin.from("profiles").select("id",{count:"exact",head:true}).eq("role","super_admin");
+      if(count) return fail("The first Super Admin account has already been claimed.",409,origin);
+      const body=await req.json().catch(()=>({}));
+      if(String(body.email??"").toLowerCase()!==bootstrapEmail.toLowerCase()) return fail("This email is not authorized to claim the academy workspace.",403,origin);
+      const randomPassword=randomToken()+ "aA1!";
+      const {data:userData,error:createError}=await admin.auth.admin.createUser({email:bootstrapEmail,password:randomPassword,email_confirm:false,user_metadata:{full_name:"Mr. Adeel Bhatti",role:"super_admin"}});
+      if(createError||!userData.user) throw createError??new Error("Unable to create initial administrator.");
+      const {error:profileError}=await admin.from("profiles").insert({id:userData.user.id,role:"super_admin",account_status:"pending_activation",full_name:"Mr. Adeel Bhatti",must_change_password:true});
+      if(profileError) throw profileError;
+      const {data:linkData,error:linkError}=await admin.auth.admin.generateLink({type:"invite",email:bootstrapEmail,options:{redirectTo:APP_ORIGIN+"/admin/login"}});
+      if(linkError) throw linkError;
+      return json({ok:true,message:"An administrator activation email has been sent to the configured academy owner address."},201,origin);
+    }
+    if(path==="/api/auth/login"&&method==="POST") {
+      const body=await req.json().catch(()=>({}));
+      const identifier=String(body.identifier??"").trim();
+      const password=String(body.password??"");
+      const portal=body.portal==="admin"?"admin":"student";
+      if(!identifier||!password) return fail("Enter your login ID and password.",400,origin);
+      let email=identifier.toLowerCase();
+      if(!identifier.includes("@")) {
+        const {data:profile}=await admin.from("profiles").select("id,student_code,phone").or(`student_code.ilike.${identifier},phone.eq.${identifier}`).maybeSingle();
+        if(!profile) return fail("Incorrect login ID or password.",401,origin);
+        const {data:authUser,error:getError}=await admin.auth.admin.getUserById(profile.id);
+        if(getError||!authUser.user?.email) return fail("This account is not ready for sign in.",403,origin);
+        email=authUser.user.email;
+      }
+      const {data,error:loginError}=await authClient.auth.signInWithPassword({email,password});
+      if(loginError||!data.session||!data.user) return fail("Incorrect login ID or password.",401,origin);
+      const {data:profile}=await admin.from("profiles").select("*").eq("id",data.user.id).maybeSingle();
+      if(!profile||profile.account_status!=="active") {
+        await authClient.auth.signOut();
+        return fail("Your academy account is not active. Use your single-use activation link or contact the academy.",403,origin);
+      }
+      if(portal==="student"&&profile.role!=="student") return fail("Use the Admin Portal to sign in with this account.",403,origin);
+      if(portal==="admin"&&!["super_admin","batch_admin"].includes(profile.role)) return fail("Use the Student Portal to sign in with this account.",403,origin);
+      const userCtx:Ctx={user:data.user,profile,token:data.session.access_token,admin,auth:authClient};
+      return json({token:data.session.access_token,refreshToken:data.session.refresh_token,user:await safeUser(userCtx)},200,origin);
+    }
+    if(path==="/api/auth/activate"&&method==="POST") {
+      const body=await req.json().catch(()=>({}));
+      const token=String(body.token??"");
+      const password=String(body.newPassword??"");
+      const expected=body.expectedPortal==="admin"?"admin":"student";
+      if(token.length<32||password.length<10) return fail("Activation token or password is invalid. Use a password of at least 10 characters.",400,origin);
+      const tokenHash=await textHash(token);
+      const {data:activation,error:tokenError}=await admin.from("account_activation_tokens").select("*").eq("token_hash",tokenHash).is("used_at",null).gt("expires_at",new Date().toISOString()).maybeSingle();
+      if(tokenError||!activation) return fail("This activation link is expired or has already been used.",400,origin);
+      if(activation.expected_portal!==expected) return fail("This activation link belongs to a different portal.",403,origin);
+      const {data:updated,error:updateError}=await admin.auth.admin.updateUserById(activation.user_id,{password,email_confirm:true});
+      if(updateError||!updated.user) throw updateError??new Error("Unable to activate account.");
+      await admin.from("profiles").update({account_status:"active",must_change_password:false}).eq("id",activation.user_id);
+      await admin.from("account_activation_tokens").update({used_at:new Date().toISOString()}).eq("id",activation.id);
+      const {data:session,error:sessionError}=await authClient.auth.signInWithPassword({email:updated.user.email!,password});
+      if(sessionError||!session.session) throw sessionError??new Error("Account activated but sign-in could not be completed.");
+      const {data:profile}=await admin.from("profiles").select("*").eq("id",activation.user_id).single();
+      const userCtx:Ctx={user:session.user,profile,token:session.session.access_token,admin,auth:authClient};
+      return json({token:session.session.access_token,user:await safeUser(userCtx)},200,origin);
+    }
+    if(path==="/api/auth/logout"&&method==="POST") {
+      if(c.user) await c.auth.auth.signOut({scope:"local"});
+      return json({ok:true},200,origin);
+    }
+    if(path==="/api/auth/me"&&method==="GET") {
+      if(!c.user) return fail("Authentication required.",401,origin);
+      return json({user:await safeUser(c)},200,origin);
+    }
+    if(path==="/api/public/home"&&method==="GET") return json(await publicHome(),200,origin);
+    if(path==="/api/public/resources"&&method==="GET") return json(await publicResources(),200,origin);
+    if(path==="/api/certificates/verify"&&method==="POST") {
+      const body=await req.json().catch(()=>({}));
+      const code=String(body.verificationCode??"").trim();
+      if(!code) return fail("Enter a certificate verification code.",400,origin);
+      const hash=await textHash(code);
+      const {data:cert}=await admin.from("certificates").select("id,student_id,credential_title,issue_date,status").eq("verification_nonce_hash",hash).maybeSingle();
+      if(!cert||cert.status!=="active") return json({valid:false},200,origin);
+      const {data:profile}=await admin.from("profiles").select("full_name").eq("id",cert.student_id).maybeSingle();
+      return json({valid:true,studentName:profile?.full_name??"",credentialTitle:cert.credential_title,issueDate:cert.issue_date},200,origin);
+    }
+    if(path==="/api/inquiries"&&method==="POST") {
+      const body=await req.json().catch(()=>({}));
+      const secret=Deno.env.get("TURNSTILE_SECRET_KEY");
+      if(!secret) return fail("Admissions form is temporarily unavailable until anti-spam verification is configured.",503,origin);
+      const token=String(body.turnstileToken??"");
+      const verify=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({secret,response:token,remoteip:req.headers.get("cf-connecting-ip")??undefined})});
+      const result=await verify.json();
+      if(!result.success) return fail("Please complete the security verification and try again.",400,origin);
+      const courseSlug=String(body.courseInterest??"");
+      const {data:course}=await admin.from("courses").select("id").eq("slug",courseSlug).maybeSingle();
+      const {data:batch}=await admin.from("batches").select("id").eq("sort_order",Number(String(body.preferredBatch??"").replace("BATCH_",""))).maybeSingle();
+      const {data,error}=await admin.from("inquiries").insert({
+        full_name:String(body.fullName??"").trim(),phone:String(body.phone??"").trim(),
+        course_id:course?.id??null,preferred_batch_id:batch?.id??null,
+        message:String(body.message??"").slice(0,3000),privacy_consent:Boolean(body.privacyConsent),
+        status:"new",
+      }).select("id").single();
+      if(error) throw error;
+      return json({ok:true,inquiryId:data.id,message:"Your inquiry has been received. The academy will contact you."},201,origin);
+    }
+
+    if(path.startsWith("/api/student/")) {
+      const guard=requireRole(c,["student"]); if(guard) return json({error:"Student account required."},403,origin);
+      if(path==="/api/student/dashboard"&&method==="GET") return json(await studentDashboard(c),200,origin);
+      if(path==="/api/student/class"&&method==="GET") return json(await studentClass(c),200,origin);
+      if(path==="/api/student/typing-practice"&&method==="GET") return json(await studentTypingPractice(c),200,origin);
+      if(path==="/api/student/daily-test"&&method==="GET") return json(await studentDailyTest(c),200,origin);
+      if(path==="/api/student/learning"&&method==="GET") return json(await studentLearning(c),200,origin);
+      if(path==="/api/student/diary"&&method==="GET") return json(await studentDiary(c),200,origin);
+      if(path==="/api/student/performance"&&method==="GET") {
+        const {data}=await admin.from("ranking_snapshots").select("*").order("computed_at",{ascending:false}).limit(100);
+        const {data:b}=await admin.from("batches").select("*").order("sort_order");
+        const allowed=ctx.profile.role==="super_admin"?null:ctx.profile.assigned_batch_id;
+        const snapshots=(data??[]).filter((x:any)=>!allowed||x.batch_id===allowed);
+        const leaderboard=[];
+        for(const row of snapshots) {
+          const {data:p}=await admin.from("profiles").select("full_name,student_code").eq("id",row.student_id).maybeSingle();
+          const {data:bt}=await admin.from("batches").select("sort_order").eq("id",row.batch_id).maybeSingle();
+          leaderboard.push({studentId:row.student_id,studentName:p?.full_name??"",rollNo:p?.student_code??"",batchId:bt?uiBatchId(bt.sort_order):"",compositeScore:Number(row.composite_score),typingScore:Number(row.typing_score),testsScore:Number(row.tests_score),diaryScore:Number(row.diary_score),attendanceScore:Number(row.attendance_score),punctualityScore:Number(row.punctuality_score)});
+        }
+        return json({leaderboard},200,origin);
+      }
+      if(path==="/api/student/portfolio"&&method==="GET") return json(await studentPortfolio(c),200,origin);
+      if(path==="/api/student/fees"&&method==="GET") return json(await studentFees(c),200,origin);
+      if(path==="/api/student/attendance"&&method==="GET") return json(await studentAttendance(c),200,origin);
+      if(path==="/api/student/typing-course"&&method==="GET") {
+        const {data:rounds}=await admin.from("typing_course_rounds").select("*").order("round_number");
+        const {data:attempts}=await admin.from("typing_course_attempts").select("*").eq("student_id",c.user.id).order("created_at",{ascending:false});
+        const completed=(attempts??[]).filter((a:any)=>a.passed).map((a:any)=>Number(rounds?.find((r:any)=>r.id===a.round_id)?.round_number)).filter(Boolean);
+        const result=[];
+        for(let n=1;n<=10;n++) {
+          const round=(rounds??[]).find((r:any)=>r.round_number===n);
+          const {data:questions}=round?await admin.from("typing_course_questions").select("id,question_number,question_type,prompt_en,prompt_ur,options_json,points").eq("round_id",round.id).eq("is_active",true).order("question_number"):{data:[]};
+          result.push({roundNumber:n,title:round?.title_en??`Round ${n}`,completed:completed.includes(n),unlocked:n===1||completed.includes(n-1),tasks:(questions??[]).map((q:any)=>({id:q.id,type:q.question_type,prompt:q.prompt_en,promptUr:q.prompt_ur,options:q.options_json,points:q.points}))});
+        }
+        return json({rounds:result,completedRounds:completed},200,origin);
+      }
+      if(path==="/api/student/diary"&&method==="POST") return fail("Diary image upload must use the secure R2 media endpoint; it is not accepted as inline Base64.",501,origin);
+      if(path==="/api/student/portfolio"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        if(body.itemType!=="external_link") return fail("Portfolio file uploads must use the secure R2 media endpoint.",501,origin);
+        const {data,error}=await admin.from("portfolio_items").insert({student_id:c.user.id,title:String(body.title??"").trim(),item_type:"external_link",external_url:String(body.externalUrl??""),visibility:"private",consent_status:"pending",status:"published"}).select("*").single();
+        if(error) throw error;
+        return json({item:data},201,origin);
+      }
+      const consentMatch=path.match(/^\/api\/student\/portfolio\/([^/]+)\/consent$/);
+      if(consentMatch&&method==="PATCH") {
+        const body=await req.json().catch(()=>({}));
+        const {data:item}=await admin.from("portfolio_items").select("*").eq("id",consentMatch[1]).eq("student_id",c.user.id).maybeSingle();
+        if(!item) return fail("Portfolio item not found.",404,origin);
+        const consent=Boolean(body.consent);
+        const {data,error}=await admin.from("portfolio_items").update({consent_status:consent?"approved":"revoked",consent_recorded_at:consent?new Date().toISOString():null,visibility:consent?"share_link":"private"}).eq("id",item.id).select("*").single();
+        if(error) throw error;
+        return json({item:data},200,origin);
+      }
+      return fail("This student API operation is not implemented yet.",501,origin);
+    }
+
+    if(path.startsWith("/api/admin/")) {
+      const guard=requireRole(c,["super_admin","batch_admin"]); if(guard) return json({error:"Administrator account required."},403,origin);
+      if(path==="/api/admin/dashboard"&&method==="GET") return json(await adminDashboard(c),200,origin);
+      if(path==="/api/admin/students"&&method==="GET") return json(await adminStudents(c,url),200,origin);
+      if(path==="/api/admin/attendance"&&method==="GET") return json(await adminAttendance(c,url),200,origin);
+      if(path==="/api/admin/courses"&&method==="GET") return json(await adminCourses(c),200,origin);
+      if(path==="/api/admin/diaries"&&method==="GET") return json(await adminDiaries(c),200,origin);
+      if(path==="/api/admin/fees"&&method==="GET") return json(await adminFees(c),200,origin);
+      if(path==="/api/admin/content"&&method==="GET") return json(await adminContent(c),200,origin);
+      if(path==="/api/admin/ai"&&method==="GET") return json({proposals:[]},200,origin);
+      if(path==="/api/admin/assessments"&&method==="GET") {
+        const {data}=await admin.from("daily_tests").select("*").order("scheduled_for_date",{ascending:false}).limit(100);
+        return json({tests:(data??[]).filter((x:any)=>batchAllowed(c,x.batch_id))},200,origin);
+      }
+      return fail("This administrator API operation is not implemented yet.",501,origin);
+    }
+    return fail("API route not found.",404,origin);
+  } catch (error) {
+    console.error("iba-api error",error);
+    return fail(error instanceof Error?error.message:"Unexpected server error.",500,origin);
+  }
+});
