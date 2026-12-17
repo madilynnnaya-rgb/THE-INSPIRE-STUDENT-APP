@@ -351,7 +351,7 @@ async function publicHome() {
   }
   const content = homePage.data?.content_json ?? {};
   return {
-    courses: [],
+    courses: (courses.data??[]).map((x:any)=>({id:courseId(x.slug),title:x.name_en,titleUr:x.name_ur,shortDesc:x.description_en??"",category:x.category,icon:x.metadata?.icon??"computer"})),
     siteSettings: {
       heroTagline: content.heroTagline ?? "Digital Skills • Freelancing • Practical Learning",
       heroHeading: content.heroHeading ?? "Build Your Future with Digital Skills",
@@ -1037,7 +1037,7 @@ async function adminFees(ctx: Ctx) {
   return {students,transactions,feeInstallments};
 }
 async function adminContent(ctx: Ctx) {
-  const [profiles,certs,testimonials,portfolio,awards,pages,blogs]=await Promise.all([
+  const [profiles,certs,testimonials,portfolio,awards,pages,blogs,courses,modules]=await Promise.all([
     getStudentRows(ctx),
     admin.from("certificates").select("*").order("issue_date",{ascending:false}).limit(100),
     admin.from("testimonials").select("*").order("created_at",{ascending:false}),
@@ -1045,13 +1045,46 @@ async function adminContent(ctx: Ctx) {
     admin.from("showcase_awards").select("*").order("created_at",{ascending:false}),
     admin.from("site_pages").select("*").eq("page_key","home"),
     admin.from("blog_posts").select("*").order("created_at",{ascending:false}),
+    admin.from("courses").select("id,slug,name_en").order("sort_order"),
+    admin.from("course_modules").select("id,slug,name_en"),
   ]);
   const scopeIds=new Set(profiles.map((p:any)=>p.id));
   const filterStudent=(x:any)=>ctx.profile.role==="super_admin"||scopeIds.has(x.student_id);
+  const courseById=new Map((courses.data??[]).map((x:any)=>[x.id,x]));
+  const moduleById=new Map((modules.data??[]).map((x:any)=>[x.id,x]));
   const home=pages.data?.find((p:any)=>p.locale==="en")?.content_json??{};
-  return {students:await Promise.all(profiles.map(enrichStudent)),certificates:(certs.data??[]).filter(filterStudent),testimonials:(testimonials.data??[]).filter((x:any)=>!x.student_id||filterStudent(x)),showcase:(portfolio.data??[]).filter(filterStudent),showcaseAwards:(awards.data??[]).filter(filterStudent),blogArticles:blogs.data??[],siteSettings:{heroTagline:home.heroTagline??"",heroHeading:home.heroHeading??"Build Your Future with Digital Skills",announcementBanner:home.announcementBanner??"",certificateSignatory:home.certificateSignatory??"Mr. Adeel Bhatti"}};
+  const mappedCerts=[];
+  for(const x of (certs.data??[]).filter(filterStudent)) {
+    const {data:p}=await admin.from("profiles").select("full_name,student_code").eq("id",x.student_id).maybeSingle();
+    mappedCerts.push({id:x.id,studentId:x.student_id,studentName:p?.full_name??"",rollNo:p?.student_code??"",credentialTitle:x.credential_title,issueDate:x.issue_date,status:x.status,certificateType:x.certificate_type});
+  }
+  const mappedTestimonials=[];
+  for(const x of (testimonials.data??[]).filter((x:any)=>!x.student_id||filterStudent(x))) {
+    const {data:p}=x.student_id?await admin.from("profiles").select("full_name,assigned_batch_id").eq("id",x.student_id).maybeSingle():{data:null};
+    const {data:b}=p?.assigned_batch_id?await admin.from("batches").select("sort_order").eq("id",p.assigned_batch_id).maybeSingle():{data:null};
+    mappedTestimonials.push({id:x.id,studentName:x.display_name||p?.full_name||"",batchId:b?uiBatchId(b.sort_order):"",courseTitle:"",quote:x.quote_en,quoteUr:x.quote_ur,status:x.status,consentRecordedAt:x.consent_recorded_at});
+  }
+  const mappedShowcase=[];
+  for(const x of (portfolio.data??[]).filter(filterStudent)) {
+    const {data:p}=await admin.from("profiles").select("full_name,student_code").eq("id",x.student_id).maybeSingle();
+    mappedShowcase.push({id:x.id,studentId:x.student_id,studentName:p?.full_name??"",rollNo:p?.student_code??"",title:x.title,itemType:x.item_type,externalUrl:x.external_url??"",mediaObjectId:x.media_object_id??null,visibility:x.visibility,consentStatus:x.consent_status,status:x.status});
+  }
+  const mappedAwards=[];
+  for(const x of (awards.data??[]).filter(filterStudent)) {
+    const {data:p}=await admin.from("profiles").select("full_name").eq("id",x.student_id).maybeSingle();
+    mappedAwards.push({id:x.id,studentId:x.student_id,studentName:p?.full_name??"",awardType:x.award_type,periodLabel:`${x.period_start??""} – ${x.period_end??""}`,status:x.status,overrideReason:x.override_reason??""});
+  }
+  const mappedBlogs=(blogs.data??[]).map((x:any)=>({id:x.id,title:x.title_en,courseId:courseId(courseById.get(x.course_id)?.slug??""),category:"",summary:x.excerpt_en??"",status:x.status,publishedAt:x.published_at}));
+  return {
+    students:await Promise.all(profiles.map(enrichStudent)),
+    certificates:mappedCerts,testimonials:mappedTestimonials,showcase:mappedShowcase,showcaseAwards:mappedAwards,
+    blogArticles:mappedBlogs,
+    siteSettings:{
+      heroTagline:home.heroTagline??"",heroHeading:home.heroHeading??"Build Your Future with Digital Skills",
+      announcementBanner:home.announcementBanner??"",certificateSignatory:home.certificateSignatory??"Mr. Adeel Bhatti",
+    },
+  };
 }
-
 Deno.serve(async (req: Request) => {
   const origin=req.headers.get("origin");
   if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors(origin)});
