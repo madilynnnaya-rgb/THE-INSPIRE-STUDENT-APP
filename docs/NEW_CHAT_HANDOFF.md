@@ -1,6 +1,6 @@
 # New Chat Handoff — The Inspire Business Academy
 
-Last verified: 2026-12-18
+Last verified: 2026-12-18 (UTC / PKT project timezone)
 
 ## Project identifiers
 
@@ -10,52 +10,59 @@ Last verified: 2026-12-18
 - Supabase ref: dtdlnwfztuwciqoxdimn
 - Supabase region: eu-west-1
 - Cloudflare Pages project: the-inspire-student-app
-- Pages production hostname: https://the-inspire-student-app.pages.dev
-- Pages project is connected to GitHub main.
-- R2 buckets: inspire-academy-private (private media) and inspire-academy-public (public media), APAC location hint, Standard storage class.
+- Production hostname: https://the-inspire-student-app.pages.dev
+- Pages source: GitHub main; build command `npm run build`; output `dist`.
+- R2 buckets: `inspire-academy-private` and `inspire-academy-public`; both are bound to production Pages Functions as `R2_PRIVATE` and `R2_PUBLIC`.
 
 ## Current verified state
 
-- GitHub repo is public and main is default branch.
-- Cloudflare canonical deployment completed build and deploy successfully for commit 37356f47d8eed2fd6407f48518971e8d2e08e293 (project plan creation). A later documentation-only main commit cc3c7eb60d68817b3405005b63eb32a01779fb1f was queued when last checked; its final deployment status is pending verification.
-- Supabase project is ACTIVE_HEALTHY.
-- Supabase now has 43 public application tables; RLS is enabled on all 43 and all 43 have at least one policy.
-- Supabase migration history now contains initial_academy_schema and rls_policy_cleanup_and_fk_indexes.
-- R2 buckets were initially absent; both buckets listed above were then created successfully and verified in the account bucket list.
-- R2 buckets are not yet bound to an application Worker.
-- Cloudflare Pages production and preview environment variables were empty at initial audit.
-- Cloudflare Pages reports uses_functions=false; no standalone Worker scripts were listed.
-- Root wrangler.jsonc is empty.
-- Frontend is React + TypeScript + Vite with vite-plugin-pwa.
-- The current Express server.ts uses in-memory server/store.ts and is not a production persistence layer.
-- worker/index.ts is incomplete; most API routes return 501.
-- No Supabase client integration was found in the inspected frontend/server code.
-- Supabase migrations: supabase/migrations/0001_initial_schema.sql and 0002_rls_policy_cleanup_and_fk_indexes.sql. 43 tables are present, all 43 have RLS enabled and 43 have at least one policy. Browser clients are SELECT-only; answer-key tables have explicit deny policies. Role isolation still needs live synthetic-user integration tests.
-- public.rls_auto_enable() remains enabled as ensure_rls event trigger; direct EXECUTE is revoked from PUBLIC/anon/authenticated. Supabase security advisor has no findings.
-- No package-lock.json found in the inspected repo tree.
-- Live URL could not be fetched with the web page inspection tool in this session; Cloudflare control-plane deployment state was verified instead.
+- Supabase project is `ACTIVE_HEALTHY`.
+- Supabase migration registry contains 14 applied migrations (latest timestamp `20261217212229`).
+- Supabase has 48 public tables and RLS is enabled on all 48.
+- Seeded academy data: 4 batches, 10 courses, 3 course modules.
+- Supabase Edge Function `iba-api` is ACTIVE at version 41; `verify_jwt=false` because the handler validates user JWTs itself and accepts anonymous calls through the publishable `apikey` header.
+- Owner Auth user `theinspirebusinessacademy@gmail.com` already existed and was email-confirmed. It had a password hash but no prior sign-in and no academy profile.
+- The matching profile has now been created and verified: `super_admin`, `active`, full name `Mr. Adeel Bhatti`. The existing Auth password was not changed.
+- `academy_bootstrap` now contains the owner's email and a claimed timestamp. The public first-admin claim path is therefore consumed.
+- GitHub commits for the API authentication repair:
+  - Worker: `af2ef739e75427754e4ee5162ce4804d1e051988`
+  - Edge Function source: `048607ac27136c1ac9e4f411e252b33c80192c22`
+- Cloudflare Pages deployment for commit `048607ac27136c1ac9e4f411e252b33c80192c22` was queued at the last control-plane check; final build/deploy status must be rechecked.
+- Cloudflare production and preview still show empty secrets for `IBA_WORKER_SHARED_SECRET`, `TURNSTILE_SECRET_KEY`, and the now-obsolete `SUPABASE_ANON_JWT`. The Worker no longer requires `SUPABASE_ANON_JWT`; the other two remain required for admissions verification and media completion.
+- Supabase Security Advisor currently reports one warning: leaked-password protection is disabled.
+- No successful owner sign-in, real student/admin journey, R2 upload lifecycle, or live production API journey has yet been verified.
 
-## Required behavior and safeguards
+## Architecture and implementation gaps
 
-- Communicate in concise Roman Urdu; timezone Asia/Karachi.
-- Work directly on main; no branches or pull requests.
+- Audit every frontend `apiFetch` call against the deployed `iba-api` route/response contract; several admin CRUD operations remain incomplete or return 501.
+- R2 upload currently validates declared MIME and magic bytes, but mandatory image resize/re-encode/compression and "processed image must be smaller" behavior still need implementation and tests.
+- Configure `IBA_WORKER_SHARED_SECRET` identically in Cloudflare Pages and the Supabase `internal_worker_secrets` hash record. Configure the Turnstile secret in Cloudflare Pages.
+- Review Supabase Auth settings and enable leaked-password protection.
+- Resolve duplicate migration filename prefixes in the repository carefully; do not rewrite applied migration history.
+- Add synthetic-user tests for Super Admin, each Batch Admin scope, and Student RLS/API boundaries.
+- Verify the 10-round typing-course question import and the Admin-only AI proposal/preview/approval workflow.
+- Confirm Urdu translations, Nastaliq/RTL, mobile keyboard guidance, PWA install/update, and Stitch ZIP parity.
+
+## Required safeguards
+
+- Communicate in concise Roman Urdu; project timezone is Asia/Karachi.
+- Work directly on `main`; do not create branches or pull requests.
+- Preserve the approved Stitch UI and existing user flows.
 - R2 only for media; never Supabase Storage.
-- Never expose service-role/secret keys in GitHub, frontend, logs, or chat.
-- Never weaken RLS/auth/privacy to make a feature work.
-- Do not overwrite/delete existing Supabase data without warning, recovery plan, and explicit approval.
-- Keep private/admin/auth/API data out of PWA caches.
-- Do not use real student records for tests; use clearly labelled test data and cleanup plan.
-- Mark checkboxes only after actual verification. Separate implemented, automated checks, CI, deployed, production verified, and owner manual acceptance.
-- Preserve Stitch design and existing UI behavior unless a required, approved fix is documented.
-- AI Admin Assistant is Admin Panel only and all data mutations require preview and explicit admin approval.
-- No WhatsApp API sending; prepare report/message and let admin manually send.
+- Never expose service-role keys, secret keys, passwords, OTPs, or private tokens in GitHub, frontend code, logs, reports, or chat.
+- Never weaken RLS, JWT validation, role checks, privacy, or server-side validation.
+- Do not overwrite/delete production data or infrastructure without warning, recovery plan, and explicit approval.
+- Use clearly labelled synthetic test data only; never use real student records for tests.
+- Keep private/admin/auth/API data out of PWA caches; do not report offline writes as successful.
+- Mark implemented, automated checks, CI, deployed, production verified, and owner manual acceptance separately.
+- Do not mark owner acceptance complete until the owner confirms manual tests.
 - Never store or reveal plaintext passwords.
 
 ## Start here
 
-1. Read docs/PROJECT_WORKING_RULES.md, PROJECT_ROADMAP.md, docs/PROJECT_PLAN.md, and this handoff.
-2. Continue with Supabase Auth configuration and secure first-Super-Admin provisioning.
-3. Port the existing Express API contract to a Cloudflare Worker backed by Supabase, preserving UI routes and enforcing role/batch checks.
-4. Bind R2 buckets to the Worker and implement JWT-authorized, compressed, magic-byte-validated media handling.
-5. Configure production Worker secrets and Pages build-time public variables; deploy and verify the exact commit.
-6. Add synthetic-user RLS/API tests, run full build/CI/security checks, and update this handoff.
+1. Read `docs/PROJECT_WORKING_RULES.md`, this handoff, `PROJECT_ROADMAP.md`, and root `PLAN.md` (the current master checklist).
+2. Recheck the Cloudflare deployment for commit `048607ac27136c1ac9e4f411e252b33c80192c22`.
+3. Ask the owner to test Admin login using the existing password; never ask them to send the password in chat.
+4. Complete Cloudflare secrets for `IBA_WORKER_SHARED_SECRET` and `TURNSTILE_SECRET_KEY`.
+5. Continue API contract tests, mandatory image processing, role-isolation tests, and remaining Admin/Student workflows.
+6. Update root `PLAN.md`, this handoff, and roadmap after each verified milestone.
