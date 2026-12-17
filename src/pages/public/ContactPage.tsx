@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ACADEMY_FACTS,
@@ -9,6 +9,22 @@ import {
   type MsOfficeSubmodule,
 } from '../../domain/academy';
 import { useLanguage } from '../../contexts/LanguageContext';
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: HTMLElement, options: {
+        sitekey: string;
+        callback: (token: string) => void;
+        "expired-callback"?: () => void;
+        "error-callback"?: () => void;
+        theme?: "light" | "dark" | "auto";
+      }) => string;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId: string) => void;
+    };
+  }
+}
 
 export const ContactPage: React.FC = () => {
   const { t } = useLanguage();
@@ -22,10 +38,57 @@ export const ContactPage: React.FC = () => {
   const [msOfficeModule, setMsOfficeModule] = useState<MsOfficeSubmodule>(initialModule);
   const [preferredBatch, setPreferredBatch] = useState<BatchId>('BATCH_1');
   const [message, setMessage] = useState('');
-  const [humanVerified, setHumanVerified] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileRef = useRef<HTMLDivElement | null>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submittedId, setSubmittedId] = useState('');
+
+  useEffect(() => {
+    if (!siteKey || !turnstileRef.current) return;
+    let disposed = false;
+    const renderWidget = () => {
+      if (disposed || !window.turnstile || !turnstileRef.current || turnstileWidgetIdRef.current) return;
+      turnstileWidgetIdRef.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: siteKey,
+        theme: 'auto',
+        callback: (token) => setTurnstileToken(token),
+        'expired-callback': () => setTurnstileToken(''),
+        'error-callback': () => {
+          setTurnstileToken('');
+          setError('Cloudflare human verification could not load. Please refresh and try again.');
+        },
+      });
+    };
+    let script = document.getElementById('cloudflare-turnstile-script') as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = 'cloudflare-turnstile-script';
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.defer = true;
+      script.addEventListener('load', renderWidget);
+      document.head.appendChild(script);
+    } else {
+      script.addEventListener('load', renderWidget);
+      renderWidget();
+    }
+    return () => {
+      disposed = true;
+      if (turnstileWidgetIdRef.current && window.turnstile) {
+        window.turnstile.remove(turnstileWidgetIdRef.current);
+        turnstileWidgetIdRef.current = null;
+      }
+      script?.removeEventListener('load', renderWidget);
+    };
+  }, [siteKey]);
+
+  const resetTurnstile = () => {
+    setTurnstileToken('');
+    if (turnstileWidgetIdRef.current && window.turnstile) window.turnstile.reset(turnstileWidgetIdRef.current);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,7 +99,7 @@ export const ContactPage: React.FC = () => {
       setError('Enter a valid Pakistani mobile or WhatsApp number (e.g. 0309-3534289).');
       return;
     }
-    if (!humanVerified) {
+    if (!turnstileToken) {
       setError('Please complete the Cloudflare Turnstile human verification check.');
       return;
     }
@@ -52,7 +115,7 @@ export const ContactPage: React.FC = () => {
           ...(courseInterest === 'ms-office' ? { msOfficeModule } : {}),
           preferredBatch,
           message,
-          turnstileToken: `iba-human-verified-${Date.now()}`,
+          turnstileToken,
         }),
       });
       const json = (await res.json()) as { ok?: boolean; inquiryId?: string; error?: string };
@@ -61,9 +124,10 @@ export const ContactPage: React.FC = () => {
       setFullName('');
       setPhone('');
       setMessage('');
-      setHumanVerified(false);
+      resetTurnstile();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submission error.');
+      resetTurnstile();
     } finally {
       setSubmitting(false);
     }
@@ -178,22 +242,14 @@ export const ContactPage: React.FC = () => {
               />
             </label>
 
-            {/* Turnstile Human Verification Widget (Desktop & Mobile) */}
-            <div className="bg-surface-subtle border border-border rounded-DEFAULT p-gutter-md flex items-center justify-between gap-2">
-              <label className="flex items-center gap-gutter-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={humanVerified}
-                  onChange={(e) => setHumanVerified(e.target.checked)}
-                  className="w-5 h-5 rounded-sm border-border text-primary"
-                />
-                <span className="font-body text-body-md text-navy">
-                  {t('Verify you are human (Cloudflare Turnstile)')}
-                </span>
-              </label>
-              <span className="material-symbols-outlined text-muted text-[20px]" aria-hidden="true">
-                security
-              </span>
+            {/* Real Cloudflare Turnstile widget for Desktop & Mobile */}
+            <div className="bg-surface-subtle border border-border rounded-DEFAULT p-gutter-md flex flex-col gap-2">
+              <div ref={turnstileRef} className="min-h-[65px]" />
+              {!siteKey && (
+                <p className="text-body-sm text-danger">
+                  {t('Human verification is not configured yet. Admissions submissions are temporarily disabled.')}
+                </p>
+              )}
             </div>
 
             {error && (
@@ -204,7 +260,7 @@ export const ContactPage: React.FC = () => {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !siteKey || !turnstileToken}
               className="w-full min-h-[44px] bg-primary text-on-primary rounded-DEFAULT font-body text-label-lg hover:bg-navy transition-colors disabled:opacity-60"
             >
               {submitting ? t('Submitting...') : t('Submit Admissions Inquiry')}
