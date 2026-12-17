@@ -824,13 +824,17 @@ async function adminAttendance(ctx: Ctx, url: URL) {
   ]);
   const statusMap:Record<string,string>={present:"Present",late:"Late",absent:"Absent",leave:"Approved Leave"};
   const students=await Promise.all((profiles.data??[]).map(enrichStudent));
-  const mappedEntries=(entries.data??[]).map((r:any)=>({
-    id:r.id,studentId:r.student_id,status:statusMap[r.status]??r.status,
-    lateMinutes:Number(r.late_minutes??0),
-    checkInPkt:r.clock_in_at?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.clock_in_at)):"",
-    checkOutPkt:r.clock_out_at?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.clock_out_at)):"",
-    adminNote:r.admin_note??"",updatedAt:r.updated_at,
-  }));
+  const mappedEntries=[];
+  for(const r of entries.data??[]) {
+    const {data:markedBy}=r.marked_by?await admin.from("profiles").select("full_name").eq("id",r.marked_by).maybeSingle():{data:null};
+    mappedEntries.push({
+      id:r.id,dateStr:r.instructional_date,batchId:batchArg,studentId:r.student_id,
+      status:statusMap[r.status]??r.status,lateMinutes:Number(r.late_minutes??0),
+      checkInPkt:r.clock_in_at?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.clock_in_at)):"",
+      checkOutPkt:r.clock_out_at?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.clock_out_at)):"",
+      adminNote:r.admin_note??"",markedBy:markedBy?.full_name??"",updatedAt:r.updated_at,
+    });
+  }
   return {dateStr,batchId:batchArg,students,entries:mappedEntries,holidays:(holidays.data??[]).map((h:any)=>h.holiday_date)};
 }
 async function attendanceScores(studentId:string,periodStart?:string,periodEnd?:string) {
@@ -874,11 +878,12 @@ async function attendancePreview(entry:any,newStatus:string,newLateMinutes:numbe
   const afterPunctuality=attended?Number((onTime/attended*100).toFixed(2)):0;
   const typing=Number(snapshot?.typing_score??0),tests=Number(snapshot?.tests_score??0),diary=Number(snapshot?.diary_score??0);
   const beforeComposite=Number(snapshot?.composite_score??(typing*0.35+tests*0.30+diary*0.10+beforeScores.attendanceScore*0.15+beforeScores.punctualityScore*0.10));
+  const statusMap:Record<string,string>={present:"Present",late:"Late",absent:"Absent",leave:"Approved Leave"};
   const afterComposite=Number((typing*0.35+tests*0.30+diary*0.10+afterAttendance*0.15+afterPunctuality*0.10).toFixed(2));
   const {data:badge}=await admin.from("student_badges").select("tier").eq("student_id",entry.student_id).eq("badge_kind","overall_mastery").order("created_at",{ascending:false}).limit(1).maybeSingle();
   return {
     studentName:profile?.full_name??"",dateStr:entry.instructional_date,
-    before:{status:entry.status,lateMinutes:Number(entry.late_minutes??0),attendancePct:beforeScores.attendanceScore,punctualityPct:beforeScores.punctualityScore,compositeScore:beforeComposite,masteryBadge:badge?.tier??"None"},
+    before:{status:statusMap[entry.status]??entry.status,lateMinutes:Number(entry.late_minutes??0),attendancePct:beforeScores.attendanceScore,punctualityPct:beforeScores.punctualityScore,compositeScore:beforeComposite,masteryBadge:badge?.tier??"None"},
     after:{status:newStatus,lateMinutes:newLateMinutes,attendancePct:afterAttendance,punctualityPct:afterPunctuality,compositeScore:afterComposite,masteryBadge:badge?.tier??"None"},
   };
 }
