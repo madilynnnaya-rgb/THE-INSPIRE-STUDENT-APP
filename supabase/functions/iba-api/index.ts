@@ -191,7 +191,8 @@ async function enrichStudent(profile: any) {
       attendanceAndPunctualityComponent:Number((Number(ranking?.attendance_score??0)*0.15+Number(ranking?.punctuality_score??0)*0.1).toFixed(2)),
     },
     masteryBadge:badges.find((b:any)=>b.badge_kind==="overall_mastery")?.tier??"None",
-    isSampleDemo:false,feesDuePkr:Math.max(0,total-paid),feeStatus:plan?.status??"unconfigured",
+    isSampleDemo:false,feesPaidPkr:paid,feesDuePkr:Math.max(0,total-paid),
+    feeStatus:!plan?"unconfigured":total<=paid?"Paid":paid>0?"Partial":"Due",
   };
 }
 const englishPassage = "Digital skills create practical opportunities when learners practise consistently. Build accuracy first, keep a steady rhythm, and review every mistake. Small improvements each day can become strong professional habits.";
@@ -1008,11 +1009,32 @@ async function adminDiaries(ctx: Ctx) {
 async function adminFees(ctx: Ctx) {
   const profiles=await getStudentRows(ctx);
   const ids=profiles.map((p:any)=>p.id);
-  const [plans,payments]=ids.length?await Promise.all([
-    admin.from("fee_plans").select("*").in("student_id",ids),
+  const [payments,plans]=ids.length?await Promise.all([
     admin.from("fee_payments").select("*").in("student_id",ids).order("paid_at",{ascending:false}),
+    admin.from("fee_plans").select("*").in("student_id",ids),
   ]):[{data:[]},{data:[]}];
-  return {students:await Promise.all(profiles.map(enrichStudent)),feePlans:plans.data??[],transactions:payments.data??[]};
+  const planIds=(plans.data??[]).map((x:any)=>x.id);
+  const installments=planIds.length?await admin.from("fee_installments").select("*").in("fee_plan_id",planIds).order("due_date"):{data:[]};
+  const studentMap=new Map(profiles.map((p:any)=>[p.id,p]));
+  const batchFor=async(profile:any)=>{if(!profile?.assigned_batch_id)return "BATCH_1";const {data}=await admin.from("batches").select("sort_order").eq("id",profile.assigned_batch_id).maybeSingle();return data?uiBatchId(data.sort_order):"BATCH_1";};
+  const transactions=[];
+  for(const p of payments.data??[]) {
+    const profile=studentMap.get(p.student_id);
+    transactions.push({
+      id:p.id,receiptNo:p.receipt_number,studentId:p.student_id,batchId:await batchFor(profile),
+      amountPkr:Number(p.amount_paid??0),monthLabel:p.period_covered??"",method:p.payment_method??"",
+      paidAt:p.paid_at,status:p.status==="voided"?"Voided":"Recorded",voidReason:p.void_reason??"",
+    });
+  }
+  const students=await Promise.all(profiles.map(async(p:any)=>{
+    const enriched=await enrichStudent(p);
+    return {...enriched,feesPaidPkr:enriched.feesPaidPkr??0,feesDuePkr:enriched.feesDuePkr??0};
+  }));
+  const feeInstallments=(installments.data??[]).map((x:any)=>({
+    id:x.id,studentId:(plans.data??[]).find((p:any)=>p.id===x.fee_plan_id)?.student_id??"",
+    periodLabel:x.period_label,dueDate:x.due_date,amountDuePkr:Number(x.amount_due),status:x.status,
+  }));
+  return {students,transactions,feeInstallments};
 }
 async function adminContent(ctx: Ctx) {
   const [profiles,certs,testimonials,portfolio,awards,pages,blogs]=await Promise.all([
