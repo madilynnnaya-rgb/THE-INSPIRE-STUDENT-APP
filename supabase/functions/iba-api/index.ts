@@ -2220,9 +2220,10 @@ Deno.serve(async (req: Request) => {
         const {data:student}=await admin.from("profiles").select("assigned_batch_id").eq("id",before.student_id).maybeSingle();
         if(!student||!batchAllowed(c,student.assigned_batch_id)) return fail("Portfolio item is outside your assigned batch.",403,origin);
         const publish=body.adminShowcaseStatus==="Published";
-        if(publish&&(before.consent_status!=="approved"||!before.consent_recorded_at)) return fail("Explicit student consent is required before public showcase publication.",409,origin);
+        if(publish&&!before.consent_recorded_at) return fail("Explicit student consent is required before public showcase publication.",409,origin);
         const {data:after,error}=await admin.from("portfolio_items").update({
           visibility:publish?"public_showcase":"private",status:"published",
+          consent_status:publish?"approved":before.consent_status,
           approved_by:publish?c.user.id:before.approved_by,approved_at:publish?new Date().toISOString():before.approved_at,
         }).eq("id",before.id).select("*").single();
         if(error) throw error;
