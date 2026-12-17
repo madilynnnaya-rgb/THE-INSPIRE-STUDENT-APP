@@ -1082,7 +1082,7 @@ async function adminFees(ctx: Ctx) {
   return {students,transactions,feeInstallments};
 }
 async function adminContent(ctx: Ctx) {
-  const [profiles,certs,testimonials,portfolio,awards,pages,blogs,courses,modules]=await Promise.all([
+  const [profiles,certs,testimonials,portfolio,awards,pages,blogs,courses,modules,media]=await Promise.all([
     getStudentRows(ctx),
     admin.from("certificates").select("*").order("issue_date",{ascending:false}).limit(100),
     admin.from("testimonials").select("*").order("created_at",{ascending:false}),
@@ -1092,42 +1092,75 @@ async function adminContent(ctx: Ctx) {
     admin.from("blog_posts").select("*").order("created_at",{ascending:false}),
     admin.from("courses").select("id,slug,name_en").order("sort_order"),
     admin.from("course_modules").select("id,slug,name_en"),
+    admin.from("media_objects").select("id,original_filename").eq("processing_status","ready"),
   ]);
   const scopeIds=new Set(profiles.map((p:any)=>p.id));
   const filterStudent=(x:any)=>ctx.profile.role==="super_admin"||scopeIds.has(x.student_id);
   const courseById=new Map((courses.data??[]).map((x:any)=>[x.id,x]));
   const moduleById=new Map((modules.data??[]).map((x:any)=>[x.id,x]));
+  const mediaById=new Map((media.data??[]).map((x:any)=>[x.id,x]));
   const home=pages.data?.find((p:any)=>p.locale==="en")?.content_json??{};
-  const mappedCerts=[];
-  for(const x of (certs.data??[]).filter(filterStudent)) {
+  const mappedCerts=await Promise.all((certs.data??[]).filter(filterStudent).map(async(x:any)=>{
     const {data:p}=await admin.from("profiles").select("full_name,student_code").eq("id",x.student_id).maybeSingle();
-    mappedCerts.push({id:x.id,studentId:x.student_id,studentName:p?.full_name??"",rollNo:p?.student_code??"",credentialTitle:x.credential_title,issueDate:x.issue_date,status:x.status,certificateType:x.certificate_type});
-  }
+    const code=(await hmacHex("certificate:"+x.id)).slice(0,32).toUpperCase();
+    return {
+      id:x.id,studentId:x.student_id,studentName:p?.full_name??"",rollNo:p?.student_code??"",
+      credentialTitle:x.credential_title,issueDate:x.issue_date,codeHint:code.slice(-6),
+      status:x.status==="active"?"Valid":x.status==="revoked"?"Revoked":"Expired",
+      revocationReason:x.revocation_reason??"",certificateType:x.certificate_type,
+    };
+  }));
   const mappedTestimonials=[];
-  for(const x of (testimonials.data??[]).filter((x:any)=>!x.student_id||filterStudent(x))) {
+  for(const x of (testimonials.data??[]).filter((x:any)=>x.student_id?filterStudent(x):batchAllowed(ctx,x.batch_id))) {
     const {data:p}=x.student_id?await admin.from("profiles").select("full_name,assigned_batch_id").eq("id",x.student_id).maybeSingle():{data:null};
-    const {data:b}=p?.assigned_batch_id?await admin.from("batches").select("sort_order").eq("id",p.assigned_batch_id).maybeSingle():{data:null};
-    mappedTestimonials.push({id:x.id,studentName:x.display_name||p?.full_name||"",batchId:b?uiBatchId(b.sort_order):"",courseTitle:"",quote:x.quote_en,quoteUr:x.quote_ur,status:x.status==="approved"?"Published":x.status==="pending"?"Draft":x.status==="rejected"?"Rejected":"Revoked",consentRecordedAt:x.consent_recorded_at});
+    const {data:b}=x.batch_id?await admin.from("batches").select("sort_order").eq("id",x.batch_id).maybeSingle():{data:null};
+    mappedTestimonials.push({
+      id:x.id,studentName:x.display_name||p?.full_name||"",batchId:b?uiBatchId(b.sort_order):"",
+      courseTitle:x.course_title_en??"",quote:x.quote_en,quoteUr:x.quote_ur,
+      status:x.status==="approved"?"Published":x.status==="pending"?"Draft":x.status==="rejected"?"Rejected":"Revoked",
+    });
   }
   const mappedShowcase=[];
   for(const x of (portfolio.data??[]).filter(filterStudent)) {
-    const {data:p}=await admin.from("profiles").select("full_name,student_code").eq("id",x.student_id).maybeSingle();
-    mappedShowcase.push({id:x.id,studentId:x.student_id,studentName:p?.full_name??"",rollNo:p?.student_code??"",title:x.title,itemType:x.item_type,externalUrl:x.external_url??"",mediaObjectId:x.media_object_id??null,visibility:x.visibility,consentStatus:x.consent_status,status:x.status});
+    const mediaItem=mediaById.get(x.media_object_id);
+    mappedShowcase.push({
+      id:x.id,title:x.title,courseId:courseId(courseById.get(x.course_id)?.slug??""),
+      consentToShowcase:["pending","approved"].includes(x.consent_status),
+      adminShowcaseStatus:x.status==="published"?"Published":x.consent_status==="rejected"?"Rejected":x.consent_status==="approved"?"Approved":"Private",
+      studentId:x.student_id,itemType:x.item_type,fileName:mediaItem?.original_filename??"",
+      externalUrl:x.external_url??"",mediaObjectId:x.media_object_id??null,
+    });
   }
   const mappedAwards=[];
   for(const x of (awards.data??[]).filter(filterStudent)) {
-    const {data:p}=await admin.from("profiles").select("full_name").eq("id",x.student_id).maybeSingle();
-    mappedAwards.push({id:x.id,studentId:x.student_id,studentName:p?.full_name??"",awardType:x.award_type,periodLabel:`${x.period_start??""} – ${x.period_end??""}`,status:x.status,overrideReason:x.override_reason??""});
+    const {data:p}=await admin.from("profiles").select("id,full_name,assigned_batch_id").eq("id",x.student_id).maybeSingle();
+    const {data:b}=p?.assigned_batch_id?await admin.from("batches").select("sort_order").eq("id",p.assigned_batch_id).maybeSingle():{data:null};
+    const enriched=p?await enrichStudent(p):null;
+    mappedAwards.push({
+      id:x.id,studentId:x.student_id,studentName:p?.full_name??"",
+      batchId:b?uiBatchId(b.sort_order):"",awardType:x.award_type,
+      periodLabel:`${x.period_start??""} – ${x.period_end??""}`,
+      compositeScore:Number(enriched?.compositeScore??0),masteryBadge:enriched?.masteryBadge??"None",
+      status:x.status,overrideReason:x.override_reason??"",
+    });
   }
-  const mappedBlogs=(blogs.data??[]).map((x:any)=>({id:x.id,title:x.title_en,titleUr:x.title_ur,courseId:courseId(courseById.get(x.course_id)?.slug??""),category:x.category??"Learning Resources",summary:x.excerpt_en??"",summaryUr:x.excerpt_ur??"",status:x.status,publishedAt:x.published_at}));
+  const mappedBlogs=(blogs.data??[]).map((x:any)=>({
+    id:x.id,title:x.title_en,category:x.category??"Learning Resources",
+    courseId:courseId(courseById.get(x.course_id)?.slug??""),summary:x.excerpt_en??"",publishedAt:x.published_at,
+  }));
   return {
     students:await Promise.all(profiles.map(enrichStudent)),
-    certificates:mappedCerts,testimonials:mappedTestimonials,showcase:mappedShowcase,showcaseAwards:mappedAwards,
-    blogArticles:mappedBlogs,
+    certificates:mappedCerts,testimonials:mappedTestimonials,showcaseItems:mappedShowcase,
+    showcaseAwards:mappedAwards,blogArticles:mappedBlogs,
     siteSettings:{
-      heroTagline:home.heroTagline??"",heroHeading:home.heroHeading??"Build Your Future with Digital Skills",
-      announcementBanner:home.announcementBanner??"",certificateSignatory:home.certificateSignatory??"Mr. Adeel Bhatti",
+      heroTagline:home.heroTagline??"Digital Skills • Freelancing • Practical Learning",
+      heroHeading:home.heroHeading??"Build Your Future with Digital Skills",
+      heroSubheading:home.heroSubheading??"Practical digital training for students in Sadiqabad.",
+      announcementBanner:home.announcementBanner??"",
+      certificateSignatory:home.certificateSignatory??"Mr. Adeel Bhatti",
+      signatoryRole:home.signatoryRole??"CEO & Lead Instructor",
     },
+    sampleVerifyCode:"",
   };
 }
 function slugify(value:string) {
