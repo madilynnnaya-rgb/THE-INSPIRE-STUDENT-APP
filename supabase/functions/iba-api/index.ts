@@ -785,17 +785,92 @@ async function adminStudents(ctx: Ctx, url: URL) {
   return {students,batchAdmins:batchAdmins.data??[],inquiries:scopedInquiries,auditLogs:scopedAudit};
 }
 async function adminAttendance(ctx: Ctx, url: URL) {
-  const batchArg=url.searchParams.get("batchId")??"BATCH_1";
-  const sort=Number(batchArg.replace("BATCH_",""));
-  const {data:batch}=await admin.from("batches").select("*").eq("sort_order",sort).maybeSingle();
+  const batchArg=url.searchParams.get("batchId")??(ctx.profile.role==="batch_admin"?"BATCH_1":"BATCH_1");
+  const batch=await batchFromUi(batchArg);
   if(!batch||!batchAllowed(ctx,batch.id)) return fail("You cannot access this batch.",403);
-  const dateStr=url.searchParams.get("date")??pktParts().dateStr;
+  const dateStr=url.searchParams.get("dateStr")??url.searchParams.get("date")??pktParts().dateStr;
   const [profiles,entries,holidays]=await Promise.all([
-    admin.from("profiles").select("id,full_name,student_code,phone,account_status").eq("role","student").eq("assigned_batch_id",batch.id).order("full_name"),
+    admin.from("profiles").select("*").eq("role","student").eq("assigned_batch_id",batch.id).order("full_name"),
     admin.from("attendance_records").select("*").eq("batch_id",batch.id).eq("instructional_date",dateStr),
-    admin.from("academy_holidays").select("*").eq("is_active",true).order("holiday_date"),
+    admin.from("academy_holidays").select("holiday_date").eq("is_active",true).order("holiday_date"),
   ]);
-  return {dateStr,students:profiles.data??[],entries:entries.data??[],holidays:holidays.data??[]};
+  const statusMap:Record<string,string>={present:"Present",late:"Late",absent:"Absent",leave:"Approved Leave"};
+  const students=await Promise.all((profiles.data??[]).map(enrichStudent));
+  const mappedEntries=(entries.data??[]).map((r:any)=>({
+    id:r.id,studentId:r.student_id,status:statusMap[r.status]??r.status,
+    lateMinutes:Number(r.late_minutes??0),
+    checkInPkt:r.clock_in_at?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.clock_in_at)):"",
+    checkOutPkt:r.clock_out_at?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.clock_out_at)):"",
+    adminNote:r.admin_note??"",updatedAt:r.updated_at,
+  }));
+  return {dateStr,batchId:batchArg,students,entries:mappedEntries,holidays:(holidays.data??[]).map((h:any)=>h.holiday_date)};
+}
+async function attendanceScores(studentId:string) {
+  const {data:rows}=await admin.from("attendance_records").select("status,late_minutes").eq("student_id",studentId);
+  const records=rows??[];
+  const eligible=records.filter((r:any)=>["present","late","absent"].includes(r.status));
+  const attended=eligible.filter((r:any)=>["present","late"].includes(r.status)).length;
+  const onTime=eligible.filter((r:any)=>r.status==="present").length;
+  const attendanceScore=eligible.length?Number((attended/eligible.length*100).toFixed(2)):0;
+  const punctualityScore=attended?Number((onTime/attended*100).toFixed(2)):0;
+  return {attendanceScore,punctualityScore};
+}
+async function recalculateAttendanceSnapshots(studentId:string,batchId:string) {
+  const {attendanceScore,punctualityScore}=await attendanceScores(studentId);
+  const {data:snapshots}=await admin.from("ranking_snapshots").select("*").eq("student_id",studentId);
+  for(const row of snapshots??[]) {
+    const typing=Number(row.typing_score??0),tests=Number(row.tests_score??0),diary=Number(row.diary_score??0);
+    const composite=Number((typing*0.35+tests*0.30+diary*0.10+attendanceScore*0.15+punctualityScore*0.10).toFixed(2));
+    await admin.from("ranking_snapshots").update({attendance_score:attendanceScore,punctuality_score:punctualityScore,composite_score:composite,computed_at:new Date().toISOString()}).eq("id",row.id);
+  }
+}
+async function attendancePreview(entry:any,newStatus:string,newLateMinutes:number) {
+  const {data:profile}=await admin.from("profiles").select("full_name,assigned_batch_id").eq("id",entry.student_id).maybeSingle();
+  const {data:records}=await admin.from("attendance_records").select("status,late_minutes").eq("student_id",entry.student_id);
+  const current=records??[];
+  const beforeScores=await attendanceScores(entry.student_id);
+  const beforeEligible=current.filter((r:any)=>["present","late","absent"].includes(r.status));
+  const beforeAttended=beforeEligible.filter((r:any)=>["present","late"].includes(r.status)).length;
+  const beforeOnTime=beforeEligible.filter((r:any)=>r.status==="present").length;
+  const afterRows=current.filter((r:any)=>r!==entry);
+  const afterStatus=({Present:"present",Late:"late",Absent:"absent","Approved Leave":"leave"} as Record<string,string>)[newStatus]??newStatus.toLowerCase();
+  afterRows.push({status:afterStatus,late_minutes:newLateMinutes});
+  const eligible=afterRows.filter((r:any)=>["present","late","absent"].includes(r.status));
+  const attended=eligible.filter((r:any)=>["present","late"].includes(r.status)).length;
+  const onTime=eligible.filter((r:any)=>r.status==="present").length;
+  const afterAttendance=eligible.length?Number((attended/eligible.length*100).toFixed(2)):0;
+  const afterPunctuality=attended?Number((onTime/attended*100).toFixed(2)):0;
+  const {data:snapshot}=await admin.from("ranking_snapshots").select("*").eq("student_id",entry.student_id).order("computed_at",{ascending:false}).limit(1).maybeSingle();
+  const typing=Number(snapshot?.typing_score??0),tests=Number(snapshot?.tests_score??0),diary=Number(snapshot?.diary_score??0);
+  const beforeComposite=Number(snapshot?.composite_score??(typing*0.35+tests*0.30+diary*0.10+beforeScores.attendanceScore*0.15+beforeScores.punctualityScore*0.10));
+  const afterComposite=Number((typing*0.35+tests*0.30+diary*0.10+afterAttendance*0.15+afterPunctuality*0.10).toFixed(2));
+  const {data:badge}=await admin.from("student_badges").select("tier").eq("student_id",entry.student_id).eq("badge_kind","overall_mastery").order("created_at",{ascending:false}).limit(1).maybeSingle();
+  return {
+    studentName:profile?.full_name??"",dateStr:entry.instructional_date,
+    before:{status:entry.status,lateMinutes:Number(entry.late_minutes??0),attendancePct:beforeScores.attendanceScore,punctualityPct:beforeScores.punctualityScore,compositeScore:beforeComposite,masteryBadge:badge?.tier??"None"},
+    after:{status:newStatus,lateMinutes:newLateMinutes,attendancePct:afterAttendance,punctualityPct:afterPunctuality,compositeScore:afterComposite,masteryBadge:badge?.tier??"None"},
+  };
+}
+async function saveAttendance(ctx:Ctx,studentId:string,statusLabel:string,lateMinutes:number,checkIn:string,checkOut:string,note:string,dateStr:string) {
+  const {data:student}=await admin.from("profiles").select("*").eq("id",studentId).eq("role","student").maybeSingle();
+  if(!student||!batchAllowed(ctx,student.assigned_batch_id)) throw new Error("Student is outside your assigned batch.");
+  const batchId=student.assigned_batch_id;
+  const status=({Present:"present",Late:"late",Absent:"absent","Approved Leave":"leave",Leave:"leave"} as Record<string,string>)[statusLabel]??statusLabel.toLowerCase();
+  if(!["present","late","absent","leave"].includes(status)) throw new Error("Invalid attendance status.");
+  const timeIso=(value:string)=>value?new Date(`${dateStr}T${value}:00+05:00`).toISOString():null;
+  const {data:before}=await admin.from("attendance_records").select("*").eq("student_id",studentId).eq("instructional_date",dateStr).maybeSingle();
+  const patch={
+    student_id:studentId,batch_id:batchId,instructional_date:dateStr,status,
+    clock_in_at:status==="present"||status==="late"?timeIso(checkIn):null,
+    clock_out_at:status==="present"||status==="late"?timeIso(checkOut):null,
+    late_minutes:status==="late"?Math.max(0,lateMinutes):0,
+    admin_note:note||null,marked_by:before?.marked_by??ctx.user.id,updated_by:ctx.user.id,
+  };
+  const {data:after,error}=await admin.from("attendance_records").upsert(patch,{onConflict:"student_id,instructional_date"}).select("*").single();
+  if(error) throw error;
+  await logAudit(ctx,before?"attendance.updated":"attendance.marked","attendance_records",after.id,batchId,before,after);
+  await recalculateAttendanceSnapshots(studentId,batchId);
+  return after;
 }
 async function adminCourses(ctx: Ctx) {
   const [courses,lectures,syllabus,sources,announcements]=await Promise.all([
@@ -1324,6 +1399,73 @@ Deno.serve(async (req: Request) => {
         if(error) throw error;
         await logAudit(c,"inquiry.updated","inquiries",before.id,before.preferred_batch_id,before,after);
         return json({inquiry:after},200,origin);
+      }
+      if(path==="/api/admin/attendance/mark"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const dateStr=pktParts().dateStr;
+        const now=pktParts();
+        if(now.weekday===0||now.weekday===6) return fail("Attendance cannot be marked on a weekend.",409,origin);
+        const {data:holiday}=await admin.from("academy_holidays").select("id").eq("holiday_date",dateStr).eq("is_active",true).maybeSingle();
+        if(holiday) return fail("Attendance cannot be marked on an academy holiday.",409,origin);
+        const entry=await saveAttendance(c,String(body.studentId??""),String(body.status??""),Number(body.lateMinutes??0),String(body.checkInPkt??""),String(body.checkOutPkt??""),String(body.adminNote??""),dateStr);
+        return json({entry},201,origin);
+      }
+      if(path==="/api/admin/attendance/bulk"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const batch=await batchFromUi(String(body.batchId??""));
+        if(!batch||!batchAllowed(c,batch.id)) return fail("You cannot access this batch.",403,origin);
+        const now=pktParts(),dateStr=now.dateStr;
+        if(now.weekday===0||now.weekday===6) return fail("Bulk attendance is unavailable on weekends.",409,origin);
+        const {data:holiday}=await admin.from("academy_holidays").select("id").eq("holiday_date",dateStr).eq("is_active",true).maybeSingle();
+        if(holiday) return fail("Bulk attendance is unavailable on academy holidays.",409,origin);
+        const [students,existing]=await Promise.all([
+          admin.from("profiles").select("id").eq("role","student").eq("assigned_batch_id",batch.id).eq("account_status","active"),
+          admin.from("attendance_records").select("student_id").eq("batch_id",batch.id).eq("instructional_date",dateStr),
+        ]);
+        const marked=new Set((existing.data??[]).map((x:any)=>x.student_id));
+        const rows=(students.data??[]).filter((x:any)=>!marked.has(x.id)).map((x:any)=>({student_id:x.id,batch_id:batch.id,instructional_date:dateStr,status:"present",marked_by:c.user.id,updated_by:c.user.id}));
+        if(rows.length) {
+          const {error}=await admin.from("attendance_records").insert(rows);
+          if(error) throw error;
+          await logAudit(c,"attendance.bulk_marked","attendance_records",null,batch.id,null,{dateStr,markedCount:rows.length,status:"present"});
+          for(const row of rows) await recalculateAttendanceSnapshots(row.student_id,batch.id);
+        }
+        return json({markedCount:rows.length,dateStr},201,origin);
+      }
+      if(path==="/api/admin/attendance/recalculate-preview"&&method==="POST") {
+        const body=await req.json().catch(()=>({}));
+        const {data:entry}=await admin.from("attendance_records").select("*").eq("id",String(body.entryId??"")).maybeSingle();
+        if(!entry||!batchAllowed(c,entry.batch_id)) return fail("Attendance record not found in your assigned scope.",404,origin);
+        return json(await attendancePreview(entry,String(body.newStatus??"Present"),Number(body.newLateMinutes??0)),200,origin);
+      }
+      const attendanceMatch=path.match(new RegExp("^/api/admin/attendance/([^/]+)$"));
+      if(attendanceMatch&&method==="PATCH") {
+        const body=await req.json().catch(()=>({}));
+        const {data:before}=await admin.from("attendance_records").select("*").eq("id",attendanceMatch[1]).maybeSingle();
+        if(!before||!batchAllowed(c,before.batch_id)) return fail("Attendance record not found in your assigned scope.",404,origin);
+        const dateStr=before.instructional_date;
+        const updated=await saveAttendance(c,before.student_id,String(body.status??"Present"),Number(body.lateMinutes??0),String(body.checkInPkt??""),String(body.checkOutPkt??""),String(body.adminNote??""),dateStr);
+        return json({entry:updated},200,origin);
+      }
+      if(path==="/api/admin/holidays"&&method==="POST") {
+        if(c.profile.role!=="super_admin") return fail("Only Super Admin can declare academy-wide holidays.",403,origin);
+        const body=await req.json().catch(()=>({}));
+        const dateStr=String(body.dateStr??"");
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return fail("Enter a valid holiday date.",400,origin);
+        const {data:holiday,error}=await admin.from("academy_holidays").upsert({holiday_date:dateStr,title_en:String(body.label??"Academy Holiday"),is_active:true,created_by:c.user.id},{onConflict:"holiday_date"}).select("*").single();
+        if(error) throw error;
+        await logAudit(c,"holiday.declared","academy_holidays",holiday.id,null,null,holiday);
+        return json({holiday},201,origin);
+      }
+      const holidayMatch=path.match(new RegExp("^/api/admin/holidays/(\\d{4}-\\d{2}-\\d{2})$"));
+      if(holidayMatch&&method==="DELETE") {
+        if(c.profile.role!=="super_admin") return fail("Only Super Admin can remove academy-wide holidays.",403,origin);
+        const {data:before}=await admin.from("academy_holidays").select("*").eq("holiday_date",holidayMatch[1]).maybeSingle();
+        if(!before) return fail("Holiday not found.",404,origin);
+        const {error}=await admin.from("academy_holidays").delete().eq("id",before.id);
+        if(error) throw error;
+        await logAudit(c,"holiday.removed","academy_holidays",before.id,null,before,null);
+        return json({ok:true},200,origin);
       }
       if(path==="/api/admin/attendance"&&method==="GET") return json(await adminAttendance(c,url),200,origin);
       if(path==="/api/admin/courses"&&method==="GET") return json(await adminCourses(c),200,origin);
