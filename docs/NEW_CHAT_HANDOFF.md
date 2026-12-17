@@ -30,7 +30,7 @@ Last verified: 2026-12-18
 - The current Express server.ts uses in-memory server/store.ts and is not a production persistence layer.
 - worker/index.ts is incomplete; most API routes return 501.
 - No Supabase client integration was found in the inspected frontend/server code.
-- Existing Supabase migration file: supabase/migrations/0001_initial_schema.sql; it needs full review and security completion before applying.
+- Existing Supabase migration file: supabase/migrations/0001_initial_schema.sql; it needs full review and security completion before applying. It explicitly enables RLS on a subset of tables; the enabled ensure_rls event trigger should enable RLS on new public tables, but actual coverage must be verified after migration. Only 8 explicit policies are defined for 44 tables, so policy coverage is incomplete.
 - Supabase advisor flags public.rls_auto_enable() SECURITY DEFINER function as callable by anon/authenticated; inspect/restrict safely without breaking its event-trigger purpose.
 - No package-lock.json found in the inspected repo tree.
 - Live URL could not be fetched with the web page inspection tool in this session; Cloudflare control-plane deployment state was verified instead.
