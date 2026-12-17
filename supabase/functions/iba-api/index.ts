@@ -77,11 +77,18 @@ const safeUser = async (ctx: Ctx) => {
   };
 };
 async function context(req: Request): Promise<{ ctx?: Ctx; error?: Response }> {
-  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!token) return { error: fail("Authentication required.", 401, req.headers.get("origin")) };
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!token) {
+    // Anonymous requests use the publishable API key in the apikey header.
+    // User sessions still require a valid Supabase Auth JWT below.
+    const apiKey = req.headers.get("apikey") ?? "";
+    if (apiKey === ANON || apiKey.startsWith("sb_publishable_")) {
+      return { ctx: { user: null, profile: null, token: apiKey, admin, auth: authClient } };
+    }
+    return { error: fail("Authentication required.", 401, req.headers.get("origin")) };
+  }
   const { data, error } = await authClient.auth.getUser(token);
   if (error || !data.user) {
-    // Supabase Edge Function gateway accepts the legacy anon JWT for public routes.
     if (token === ANON) return { ctx: { user: null, profile: null, token, admin, auth: authClient } };
     return { error: fail("Your session is invalid or expired. Please sign in again.", 401, req.headers.get("origin")) };
   }
