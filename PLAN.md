@@ -11,8 +11,8 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [x] GitHub repository connected and current source inspected.
 - [x] Supabase project confirmed `ACTIVE_HEALTHY`.
 - [x] Supabase migration registry currently reports 15 applied migrations (latest applied timestamp `20261217214719`).
-- [x] Supabase Edge Function `iba-api` exists and is ACTIVE (version 40, re-verified during continuation audit).
-- [ ] Full application build, type-check and automated test suite verified.
+- [x] Supabase Edge Function `iba-api` exists and is ACTIVE (version 44, re-verified 2026-12-18).
+- [ ] Full application build, type-check and automated test suite verified (CI workflow added; first run failed at Node setup due absent lockfile cache; cache removed; second run queued at last check).
 - [ ] Production Cloudflare deployment verified against current GitHub commit.
 - [ ] R2 buckets and upload/download lifecycle verified.
 - [ ] Supabase and Cloudflare environment/secrets audited and wired end-to-end.
@@ -227,3 +227,16 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [x] Verified Cloudflare Pages production build and deploy succeeded for exact app commit `9226cab927dfa1384cfe54cbda4a796df9eb45d0`; deployment `d316331d-efc5-4808-afb1-94b960da6db9`.
 - [ ] Production API health/bootstrap and invalid-credential response checks are still pending because this environment cannot make outbound HTTP requests to the live Pages hostname.
 - [ ] Owner must retry sign-in after a hard refresh; verify `auth.users.last_sign_in_at` before marking login accepted. Never request the owner's password in chat.
+
+
+## Verified owner login and CI foundation (2026-12-18)
+
+- [x] Re-queried Supabase Auth and profile: owner email is confirmed, profile role is `super_admin`, account status `active`, and `last_sign_in_at=2026-12-18 03:37:22 UTC`. This is database evidence of a successful login. Password was not accessed or changed.
+- [x] Re-verified current migration registry: 15 migrations applied, latest `20261217214719`.
+- [x] Re-verified current `iba-api` deployment: ACTIVE version 44, `verify_jwt=false` with application-level user JWT validation and role checks in code.
+- [x] Re-verified 48 public tables and 48 RLS-enabled tables.
+- [x] Re-ran Supabase advisors: health clean; performance has 101 INFO-only unused-index notices on the near-empty database; security has one WARN because leaked-password protection is disabled. Do not remove indexes solely due unused notices; enable leaked-password protection in Auth settings before wider rollout.
+- [x] Added `npm test` script, included Node types in TypeScript checks, repaired the previously incomplete `server/api.test.ts` harness, and added GitHub Actions workflow `.github/workflows/verify.yml` for typecheck, tests and build.
+- [ ] CI workflow run #2 is queued at last check; first attempt failed before install because setup-node npm caching requires a lockfile that this repo does not yet have. Removed the cache setting; re-check run #2.
+- [ ] Add and commit a reproducible `package-lock.json`; until then CI uses `npm install` and dependency resolution is not fully pinned.
+- [ ] Continue real endpoint-by-endpoint production acceptance and role-isolation tests. The existing Express in-memory tests are not a substitute for tests against the deployed Supabase Edge Function.
