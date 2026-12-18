@@ -20,7 +20,7 @@ Last verified: 2026-12-18 (UTC / PKT project timezone)
 - Supabase migration registry contains 15 applied migrations (latest timestamp `20261217214719`).
 - Supabase has 48 public tables and RLS is enabled on all 48.
 - Seeded academy data: 4 batches, 10 courses, 3 course modules.
-- Supabase Edge Function `iba-api` is ACTIVE at version 41; `verify_jwt=false` because the handler validates user JWTs itself and accepts anonymous calls through the publishable `apikey` header.
+- Supabase Edge Function `iba-api` is ACTIVE at version 44; `verify_jwt=false` because the handler validates user JWTs itself and accepts anonymous calls through the publishable `apikey` header.
 - Owner Auth user `theinspirebusinessacademy@gmail.com` already existed and was email-confirmed. It had a password hash but no prior sign-in and no academy profile.
 - The matching profile has now been created and verified: `super_admin`, `active`, full name `Mr. Adeel Bhatti`. The existing Auth password was not changed. A `super_admin.bootstrap.completed` event was appended through `record_admin_audit`, and its hash-chain entry was verified.
 - `academy_bootstrap` now contains the owner's email and a claimed timestamp. The public first-admin claim path is therefore consumed.
@@ -72,3 +72,14 @@ Last verified: 2026-12-18 (UTC / PKT project timezone)
 
 - Added and applied `20261217214719_add_missing_foreign_key_indexes`; verified all six expected indexes.
 - The performance advisor no longer reports unindexed foreign keys. Do not remove the remaining INFO-only unused indexes until production workload is available.
+
+
+## Admin login route incident (2026-12-18)
+
+- The owner screenshot showed `API route not found`, not invalid credentials.
+- Request chain inspected: `src/pages/admin/AdminAuthAndDashPages.tsx` calls `POST /api/auth/login`; Cloudflare Pages catch-all `functions/api/[[path]].ts` forwards to `worker/index.ts`; Worker forwards to Supabase `iba-api`.
+- Hardened `iba-api` path normalization so the full function URL and suffix-only gateway path both resolve to the canonical `/api/*` route.
+- Six local path-normalization cases passed.
+- Supabase Edge Function version 44 is ACTIVE.
+- Cloudflare Pages production deployment for app commit `9226cab927dfa1384cfe54cbda4a796df9eb45d0` succeeded (deployment `d316331d-efc5-4808-afb1-94b960da6db9`).
+- Live HTTP health/login probes were not possible from the current execution environment; owner sign-in and `last_sign_in_at` verification remain pending. Do not ask for or handle the owner's password.
