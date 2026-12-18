@@ -1316,8 +1316,14 @@ Deno.serve(async (req: Request) => {
   const origin=req.headers.get("origin");
   if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors(origin)});
   const url=new URL(req.url);
+  // Supabase's gateway/runtime may expose either the full function URL or only
+  // the forwarded suffix. Normalize both forms to the app's canonical /api/* path.
   const prefix="/functions/v1/iba-api";
-  const path=url.pathname.startsWith(prefix)?url.pathname.slice(prefix.length)||"/":url.pathname;
+  const prefixIndex=url.pathname.indexOf(prefix);
+  let path=prefixIndex>=0?url.pathname.slice(prefixIndex+prefix.length)||"/":url.pathname;
+  const apiMarker=path.lastIndexOf("/api/");
+  if(apiMarker>=0) path=path.slice(apiMarker);
+  else if(/^\/(auth|student|admin|media|inquiries|certificates|public)(\/|$)/.test(path)) path="/api"+path;
   const method=req.method.toUpperCase();
   try {
     const {ctx,error}=await context(req);
