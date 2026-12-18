@@ -129,11 +129,11 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 
 ## Known findings / current notes
 
-1. Supabase project is `ACTIVE_HEALTHY`; `iba-api` is ACTIVE at version 40 (re-verified 2026-12-18).
-2. Supabase migration registry reports 14 applied migrations. The latest table inventory and advisor query are clean: security, performance and health checks report no findings. Read-only SQL confirms 4 batches, 10 courses, 3 course modules; `auth.users`, `profiles`, `media_objects` are empty and `academy_bootstrap` has 0 allowlist rows.
-3. Pages Functions are enabled. The latest Pages deployment for commit `f9fdc99db31712da94cfccba81e45e5f63e8ccc4` completed successfully; build logs confirm Worker compilation and asset publication.
-4. Both R2 buckets are present and bound. Public runtime variables are now declared in `wrangler.jsonc`; Turnstile's public site key is supplied via `.env.production`. Required secret names exist in Pages config but their values are masked; runtime health/auth/Turnstile verification remains pending. Only `pages.dev` is attached; no custom domain is configured.
-5. Student learning, portfolio, diary, typing-course, admin dashboard and admin content API response contracts have been aligned with the current frontend. Category A server grading exists, but no 10-round question bank is seeded and no admin JSON import UI/API is complete. Local type-check, automated tests and live browser workflows remain unverified.
+1. Supabase project is `ACTIVE_HEALTHY`; `iba-api` is ACTIVE at version 44 (re-verified 2026-12-18).
+2. Supabase migration registry reports 15 applied migrations. 48/48 public tables have RLS enabled. Health advisor is clean; performance advisor has 101 INFO-only unused-index notices (do not drop without workload evidence); security advisor has one WARN: leaked-password protection is disabled. The owner Auth user and active `super_admin` profile exist and a successful sign-in timestamp is recorded.
+3. Pages Functions are enabled. Production deployment for commit `27cb8449f4f9bf793e107b0f01963b6023f10c96` completed successfully; a later documentation-only deployment is queued at the latest check. Build command is `npm run build`, output `dist`.
+4. Both R2 buckets are present and bound. Public runtime variables and Turnstile site key are configured. Cloudflare Pages production and preview currently show empty values for `IBA_WORKER_SHARED_SECRET` and `TURNSTILE_SECRET_KEY`; media upload/delete and admissions Turnstile verification therefore remain unavailable until the matching secrets are configured in Cloudflare Pages and Supabase Edge Function secrets. Only `pages.dev` is attached; no custom domain is configured.
+5. Student learning, portfolio, diary, typing-course, admin dashboard and admin content API response contracts have been aligned with the current frontend. Category A server grading exists, but no 10-round question bank is seeded and no admin JSON import UI/API is complete. A CI workflow and test command were added; type-check currently fails (11 annotations) and requires diagnosis; automated test and build CI steps have not yet run successfully.
 
 ## Change log
 
@@ -240,3 +240,13 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [ ] CI workflow run #2 is queued at last check; first attempt failed before install because setup-node npm caching requires a lockfile that this repo does not yet have. Removed the cache setting; re-check run #2.
 - [ ] Add and commit a reproducible `package-lock.json`; until then CI uses `npm install` and dependency resolution is not fully pinned.
 - [ ] Continue real endpoint-by-endpoint production acceptance and role-isolation tests. The existing Express in-memory tests are not a substitute for tests against the deployed Supabase Edge Function.
+
+
+### Production configuration blockers confirmed by Cloudflare API (2026-12-18)
+
+- [x] Inspected Pages production and preview environment configuration without exposing secret values.
+- [x] Confirmed `SUPABASE_URL`, publishable `SUPABASE_ANON_KEY`, `PUBLIC_APP_ORIGIN`, R2 bindings and public Turnstile site key are configured.
+- [ ] `IBA_WORKER_SHARED_SECRET` is present as a secret variable name but its production and preview values are empty. This must match the Edge Function secret used by media authorization completion.
+- [ ] `TURNSTILE_SECRET_KEY` is present as a secret variable name but its production and preview values are empty. Admissions submissions are intentionally rejected until this is configured.
+- [x] Confirmed the Cloudflare Pages build for commit `27cb8449f4f9bf793e107b0f01963b6023f10c96` succeeded and is the canonical production deployment at last check. Latest documentation deployment is queued.
+- [ ] CI workflow `verify.yml` type-check step fails with 11 annotations. Need retrieve/diagnose the exact compiler diagnostics before changing source; do not suppress TypeScript errors.
