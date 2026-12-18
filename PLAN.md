@@ -196,3 +196,13 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [x] Verified six new indexes: academy_settings.updated_by; account_activation_tokens.created_by and user_id; blog_posts.course_id; testimonials.batch_id and course_id.
 - [x] Re-ran the performance advisor: the missing-FK-index lint is cleared. Remaining 104 unused-index notices are informational on a database with almost no workload; do not drop indexes until real usage data exists.
 - [x] Re-verified 48/48 public tables have RLS enabled.
+
+
+## Login incident follow-up (2026-12-18)
+
+- [x] Investigated the owner's failed login using Supabase Auth and Edge Function logs. The owner Auth user is confirmed and active at the academy profile level; the screenshot's login POSTs returned HTTP 503 with Supabase `BOOT_ERROR`, not invalid credentials.
+- [x] Identified the cause in `iba-api` source: an over-escaped regular-expression literal in the PDF text sanitizer caused an unterminated-group syntax error during Edge Function startup.
+- [x] Corrected the regex literals and deployed `iba-api` version 42.
+- [ ] Recheck the Cloudflare Pages deployment for commit `62041b380dc5ee8a12aa9f57b855b9a51c03bbd6` (build was still active at last check).
+- [ ] After the new Pages deployment is live, verify public bootstrap-status and one invalid-credential login request returns the expected application response (401, not 503). Do not test using or request the owner's actual password.
+- [ ] Ask the owner to retry sign-in only after production Pages deployment is confirmed; verify `last_sign_in_at` after their successful login.
