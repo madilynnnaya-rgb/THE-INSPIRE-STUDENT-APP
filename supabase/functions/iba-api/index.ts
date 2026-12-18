@@ -3,12 +3,12 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Role = "super_admin" | "batch_admin" | "student";
 type Ctx = { user: any | null; profile: any | null; token: string; admin: any; auth: any };
-const URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const APP_ORIGIN = Deno.env.get("PUBLIC_APP_ORIGIN") ?? "https://the-inspire-student-app.pages.dev";
-const admin = createClient(URL, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
-const authClient = createClient(URL, ANON, { auth: { autoRefreshToken: false, persistSession: false } });
+const admin = createClient(SUPABASE_URL, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
+const authClient = createClient(SUPABASE_URL, ANON, { auth: { autoRefreshToken: false, persistSession: false } });
 
 const cors = (origin: string | null) => ({
   "access-control-allow-origin": origin === APP_ORIGIN ? APP_ORIGIN : APP_ORIGIN,
