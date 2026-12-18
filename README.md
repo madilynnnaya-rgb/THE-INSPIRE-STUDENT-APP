@@ -31,7 +31,7 @@ npm install
 npm run dev          # Express + Vite SPA on http://localhost:3000
 npm run lint         # TypeScript check
 npm run build        # Production Vite build -> dist/
-npx tsx --test src/domain/academy.test.ts server/api.test.ts
+npm test
 ```
 
 ## Production Targets (Cloudflare Workers + R2 + Supabase)
