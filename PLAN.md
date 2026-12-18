@@ -215,3 +215,15 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [x] Renamed the module-level Supabase endpoint constant to `SUPABASE_URL` and updated both Supabase client initializers.
 - [x] Deployed `iba-api` version 43 (ACTIVE). Frontend Pages deployment for commit `20f18533d4e195fb2fe19409cc222fc3aa43403c` was successful.
 - [ ] Ask owner to retry login; verify a successful sign-in by checking `auth.users.last_sign_in_at`. Do not request or handle the owner's password.
+
+
+## Admin login route-normalization incident (2026-12-18)
+
+- [x] Reviewed the owner screenshot and confirmed the visible error was the API's own `API route not found` response, not an invalid-password response.
+- [x] Traced the request chain: Admin page `POST /api/auth/login` -> Cloudflare Pages catch-all `functions/api/[[path]].ts` -> `worker/index.ts` -> Supabase Edge Function `iba-api`.
+- [x] Hardened the Edge Function route parser to normalize both the full Supabase function URL and gateway-forwarded suffix forms to the canonical `/api/*` route.
+- [x] Exercised six route-normalization cases locally: direct API path, full function URL, suffix-only auth path, and admin/student API paths; all six passed.
+- [x] Deployed `iba-api` version 44 (ACTIVE).
+- [x] Verified Cloudflare Pages production build and deploy succeeded for exact app commit `9226cab927dfa1384cfe54cbda4a796df9eb45d0`; deployment `d316331d-efc5-4808-afb1-94b960da6db9`.
+- [ ] Production API health/bootstrap and invalid-credential response checks are still pending because this environment cannot make outbound HTTP requests to the live Pages hostname.
+- [ ] Owner must retry sign-in after a hard refresh; verify `auth.users.last_sign_in_at` before marking login accepted. Never request the owner's password in chat.
