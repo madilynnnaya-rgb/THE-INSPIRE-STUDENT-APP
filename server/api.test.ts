@@ -1,3 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createApp } from '../server';
+import { createStore } from './store';
+
+async function withTestServer(
+  run: (baseUrl: string, store: ReturnType<typeof createStore>) => Promise<void>,
+): Promise<void> {
+  const store = createStore();
+  const { app } = createApp(store);
+  const server = createServer(app);
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address() as AddressInfo;
+  try {
+    await run(`http://127.0.0.1:${address.port}`, store);
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+  }
+}
+
 
 test('20-40 MCQ test creation, start/submit, post-7PM review, and Category A 70% threshold', async () => {
   await withTestServer(async (baseUrl, store) => {
