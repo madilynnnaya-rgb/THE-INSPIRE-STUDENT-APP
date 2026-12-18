@@ -206,3 +206,12 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [ ] Recheck the Cloudflare Pages deployment for commit `62041b380dc5ee8a12aa9f57b855b9a51c03bbd6` (build was still active at last check).
 - [ ] After the new Pages deployment is live, verify public bootstrap-status and one invalid-credential login request returns the expected application response (401, not 503). Do not test using or request the owner's actual password.
 - [ ] Ask the owner to retry sign-in only after production Pages deployment is confirmed; verify `last_sign_in_at` after their successful login.
+
+
+### Second login error: global URL constructor shadowed (2026-12-18)
+
+- [x] Investigated the new UI error `Unexpected token 'I', "Internal S"... is not valid JSON`; the browser was receiving a plain-text HTTP 500 response from the API, not an authentication rejection.
+- [x] Supabase function logs identified the exact runtime exception in version 42: `TypeError: URL is not a constructor` at the request handler. A module-level constant named `URL` shadowed the global `URL` constructor used to parse request URLs.
+- [x] Renamed the module-level Supabase endpoint constant to `SUPABASE_URL` and updated both Supabase client initializers.
+- [x] Deployed `iba-api` version 43 (ACTIVE). Frontend Pages deployment for commit `20f18533d4e195fb2fe19409cc222fc3aa43403c` was successful.
+- [ ] Ask owner to retry login; verify a successful sign-in by checking `auth.users.last_sign_in_at`. Do not request or handle the owner's password.
