@@ -250,3 +250,13 @@ Supabase project: THE INSPIRE STUDENT APP (`dtdlnwfztuwciqoxdimn`)
 - [ ] `TURNSTILE_SECRET_KEY` is present as a secret variable name but its production and preview values are empty. Admissions submissions are intentionally rejected until this is configured.
 - [x] Confirmed the Cloudflare Pages build for commit `27cb8449f4f9bf793e107b0f01963b6023f10c96` succeeded and is the canonical production deployment at last check. Latest documentation deployment is queued.
 - [ ] CI workflow `verify.yml` type-check step fails with 11 annotations. Need retrieve/diagnose the exact compiler diagnostics before changing source; do not suppress TypeScript errors.
+
+
+### CI verification result (2026-12-18, run #5)
+
+- [x] Dependency installation passed on GitHub Actions using Node 22.
+- [x] Automated test suite passed: `npm test` (domain tests and Express in-memory API integration tests).
+- [x] Cloudflare production build passed: `npm run build`.
+- [ ] TypeScript type-check `npm run lint` failed. The CI job reports 11 annotations; exact diagnostic text is not exposed by the connected GitHub run-jobs API, so this remains an open engineering issue rather than being suppressed.
+- [x] Workflow changed so tests and production build still run after a type-check failure, preserving diagnostic coverage.
+- [x] Added `docs/PRODUCTION_ENVIRONMENT.md` with the exact missing secret names, safe setup sequence, and current configuration status.
