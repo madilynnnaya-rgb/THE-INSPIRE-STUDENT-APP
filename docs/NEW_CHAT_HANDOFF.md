@@ -83,3 +83,13 @@ Last verified: 2026-12-18 (UTC / PKT project timezone)
 - Supabase Edge Function version 44 is ACTIVE.
 - Cloudflare Pages production deployment for app commit `9226cab927dfa1384cfe54cbda4a796df9eb45d0` succeeded (deployment `d316331d-efc5-4808-afb1-94b960da6db9`).
 - Live HTTP health/login probes were not possible from the current execution environment; owner sign-in and `last_sign_in_at` verification remain pending. Do not ask for or handle the owner's password.
+
+
+## Latest verified state (2026-12-18)
+
+- Owner account `theinspirebusinessacademy@gmail.com` has a confirmed Auth user and active `super_admin` profile. Supabase reports `last_sign_in_at=2026-12-18 03:37:22 UTC`, confirming successful login. Password not read or changed.
+- Supabase: project ACTIVE_HEALTHY; 15 migrations; 48/48 public tables have RLS enabled; `iba-api` ACTIVE v44.
+- Advisors: health clean; performance 101 INFO-only unused-index notices (do not drop without workload evidence); security WARN: leaked-password protection disabled.
+- Added `npm test`, fixed the missing in-memory API test harness, enabled Node types in tsconfig, and added GitHub Actions workflow `.github/workflows/verify.yml`. First CI attempt failed at setup-node because npm caching expected a lockfile; removed cache setting. Second run was queued at last check.
+- No `package-lock.json` exists yet; reproducible dependency lock remains outstanding.
+- Remaining production QA: API contract audit, real RLS negative tests, R2 lifecycle, Turnstile secrets/verification, PWA private-cache checks, and complete Super Admin/Batch Admin/Student journeys.
