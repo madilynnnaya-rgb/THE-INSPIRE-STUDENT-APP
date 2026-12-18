@@ -1248,7 +1248,7 @@ function slugify(value:string) {
   return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||`article-${randomToken().slice(0,8)}`;
 }
 function pdfEscape(value:string) {
-  return value.replace(/[^\\x20-\\x7E]/g,"?").replace(/\\\\/g,"\\\\\\\\").replace(/\\(/g,"\\\\(").replace(/\\)/g,"\\\\)");
+  return value.replace(/[^\x20-\x7E]/g,"?").replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
 }
 function makePdf(lines:string[]) {
   const safe=lines.slice(0,48).map(pdfEscape);
