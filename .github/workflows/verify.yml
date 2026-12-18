@@ -26,6 +26,8 @@ jobs:
       - name: Type-check
         run: npm run lint
       - name: Run automated tests
+        if: always()
         run: npm test
       - name: Production build
+        if: always()
         run: npm run build
